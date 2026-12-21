@@ -1,0 +1,218 @@
+{
+  "task": {
+    "id": "demo-park-cet6",
+    "level": "CET6",
+    "vocabularyVersion": "ecdict-wordtyper-2.0.0-b5790ca",
+    "title": "A walk in the park",
+    "prompt": "Describe the people, the path and the distant scenery.",
+    "observations": [
+      {
+        "id": "o1",
+        "description": "People are walking along a path."
+      },
+      {
+        "id": "o2",
+        "description": "A path runs through a grassy area."
+      },
+      {
+        "id": "o3",
+        "description": "Hills are visible in the distance."
+      }
+    ],
+    "goals": [
+      {
+        "id": "g1",
+        "hint": "What are the people doing?",
+        "reference": "People are walking along a path."
+      },
+      {
+        "id": "g2",
+        "hint": "What is around the path?",
+        "reference": "A path runs through a grassy area."
+      },
+      {
+        "id": "g3",
+        "hint": "What can you see in the distance?",
+        "reference": "Hills are visible in the distance."
+      }
+    ],
+    "vocabulary": [
+      {
+        "wordId": "cet:pedestrian",
+        "lemma": "pedestrian",
+        "partOfSpeech": "noun",
+        "meaningZh": "行人",
+        "levels": [
+          "CET6"
+        ],
+        "observationIds": [
+          "o1"
+        ],
+        "collocation": "pedestrians walking",
+        "example": "Several pedestrians are walking along the path."
+      },
+      {
+        "wordId": "cet:path",
+        "lemma": "path",
+        "partOfSpeech": "noun",
+        "meaningZh": "小路",
+        "levels": [
+          "CET4",
+          "CET6"
+        ],
+        "observationIds": [
+          "o2"
+        ],
+        "collocation": "along a path",
+        "example": "A path runs through the grass."
+      },
+      {
+        "wordId": "cet:landscape",
+        "lemma": "landscape",
+        "partOfSpeech": "noun",
+        "meaningZh": "风景",
+        "levels": [
+          "CET6"
+        ],
+        "observationIds": [
+          "o2"
+        ],
+        "collocation": "grassy landscape",
+        "example": "The path crosses the grassy landscape."
+      },
+      {
+        "wordId": "cet:distance",
+        "lemma": "distance",
+        "partOfSpeech": "noun",
+        "meaningZh": "远处",
+        "levels": [
+          "CET4",
+          "CET6"
+        ],
+        "observationIds": [
+          "o3"
+        ],
+        "collocation": "in the distance",
+        "example": "Hills are visible in the distance."
+      }
+    ]
+  },
+  "answers": [
+    {
+      "id": "1",
+      "transcript": "There are people walking along a path.",
+      "audioResource": "demo-cet6-1",
+      "assessment": {
+        "goalResults": [
+          {
+            "goalId": "g1",
+            "status": "covered",
+            "evidence": "There are people walking along a path.",
+            "hint": null
+          },
+          {
+            "goalId": "g2",
+            "status": "missing",
+            "evidence": null,
+            "hint": "补充小路周围的环境。"
+          },
+          {
+            "goalId": "g3",
+            "status": "missing",
+            "evidence": null,
+            "hint": "描述远处可见的山丘。"
+          }
+        ],
+        "vocabularyResults": [
+          {
+            "wordId": "cet:pedestrian",
+            "status": "equivalent",
+            "evidence": "people",
+            "hint": "试着用这个词描述画面中相关的部分。"
+          },
+          {
+            "wordId": "cet:path",
+            "status": "used",
+            "evidence": "a path",
+            "hint": null
+          },
+          {
+            "wordId": "cet:landscape",
+            "status": "missing",
+            "evidence": null,
+            "hint": "试着用这个词描述画面中相关的部分。"
+          },
+          {
+            "wordId": "cet:distance",
+            "status": "missing",
+            "evidence": null,
+            "hint": "试着用这个词描述画面中相关的部分。"
+          }
+        ],
+        "suggestions": [
+          {
+            "original": "There are people walking along a path.",
+            "revision": "Several people are walking along a path.",
+            "explanation": "Several 可以让对人数的描述更具体。"
+          }
+        ],
+        "retryPrompt": "Describe the people, the grassy area and the distant hills."
+      }
+    },
+    {
+      "id": "2",
+      "transcript": "Several pedestrians are walking along a path. The path crosses the grassy landscape, and hills are visible in the distance.",
+      "audioResource": "demo-cet6-2",
+      "assessment": {
+        "goalResults": [
+          {
+            "goalId": "g1",
+            "status": "covered",
+            "evidence": "Several pedestrians are walking along a path.",
+            "hint": null
+          },
+          {
+            "goalId": "g2",
+            "status": "covered",
+            "evidence": "The path crosses the grassy landscape",
+            "hint": null
+          },
+          {
+            "goalId": "g3",
+            "status": "covered",
+            "evidence": "hills are visible in the distance.",
+            "hint": null
+          }
+        ],
+        "vocabularyResults": [
+          {
+            "wordId": "cet:pedestrian",
+            "status": "used",
+            "evidence": "pedestrians",
+            "hint": null
+          },
+          {
+            "wordId": "cet:path",
+            "status": "used",
+            "evidence": "a path",
+            "hint": null
+          },
+          {
+            "wordId": "cet:landscape",
+            "status": "used",
+            "evidence": "landscape",
+            "hint": null
+          },
+          {
+            "wordId": "cet:distance",
+            "status": "used",
+            "evidence": "in the distance",
+            "hint": null
+          }
+        ],
+        "suggestions": [],
+        "retryPrompt": "Describe another familiar place."
+      }
+    }
+  ]
+}

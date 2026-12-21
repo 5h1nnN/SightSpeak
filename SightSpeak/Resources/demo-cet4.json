@@ -1,0 +1,220 @@
+{
+  "task": {
+    "id": "demo-park-cet4",
+    "level": "CET4",
+    "vocabularyVersion": "ecdict-wordtyper-2.0.0-b5790ca",
+    "title": "A walk in the park",
+    "prompt": "Describe the people, the path and the distant scenery.",
+    "observations": [
+      {
+        "id": "o1",
+        "description": "People are walking along a path."
+      },
+      {
+        "id": "o2",
+        "description": "A path runs through a grassy area."
+      },
+      {
+        "id": "o3",
+        "description": "Hills are visible in the distance."
+      }
+    ],
+    "goals": [
+      {
+        "id": "g1",
+        "hint": "What are the people doing?",
+        "reference": "People are walking along a path."
+      },
+      {
+        "id": "g2",
+        "hint": "What is around the path?",
+        "reference": "A path runs through a grassy area."
+      },
+      {
+        "id": "g3",
+        "hint": "What can you see in the distance?",
+        "reference": "Hills are visible in the distance."
+      }
+    ],
+    "vocabulary": [
+      {
+        "wordId": "cet:path",
+        "lemma": "path",
+        "partOfSpeech": "noun",
+        "meaningZh": "小路",
+        "levels": [
+          "CET4",
+          "CET6"
+        ],
+        "observationIds": [
+          "o2"
+        ],
+        "collocation": "along a path",
+        "example": "A path runs through a meadow."
+      },
+      {
+        "wordId": "cet:meadow",
+        "lemma": "meadow",
+        "partOfSpeech": "noun",
+        "meaningZh": "草地",
+        "levels": [
+          "CET4",
+          "CET6"
+        ],
+        "observationIds": [
+          "o2"
+        ],
+        "collocation": "through a meadow",
+        "example": "The path crosses a meadow."
+      },
+      {
+        "wordId": "cet:distance",
+        "lemma": "distance",
+        "partOfSpeech": "noun",
+        "meaningZh": "远处",
+        "levels": [
+          "CET4",
+          "CET6"
+        ],
+        "observationIds": [
+          "o3"
+        ],
+        "collocation": "in the distance",
+        "example": "Hills are visible in the distance."
+      },
+      {
+        "wordId": "cet:scenery",
+        "lemma": "scenery",
+        "partOfSpeech": "noun",
+        "meaningZh": "风景",
+        "levels": [
+          "CET4",
+          "CET6"
+        ],
+        "observationIds": [
+          "o3"
+        ],
+        "collocation": "beautiful scenery",
+        "example": "The hills create beautiful scenery."
+      }
+    ]
+  },
+  "answers": [
+    {
+      "id": "1",
+      "transcript": "There are people walking along a path.",
+      "audioResource": "demo-cet4-1",
+      "assessment": {
+        "goalResults": [
+          {
+            "goalId": "g1",
+            "status": "covered",
+            "evidence": "There are people walking along a path.",
+            "hint": null
+          },
+          {
+            "goalId": "g2",
+            "status": "missing",
+            "evidence": null,
+            "hint": "补充小路周围的环境。"
+          },
+          {
+            "goalId": "g3",
+            "status": "missing",
+            "evidence": null,
+            "hint": "描述远处可见的山丘。"
+          }
+        ],
+        "vocabularyResults": [
+          {
+            "wordId": "cet:path",
+            "status": "used",
+            "evidence": "a path",
+            "hint": null
+          },
+          {
+            "wordId": "cet:meadow",
+            "status": "missing",
+            "evidence": null,
+            "hint": "试着用这个词描述画面中相关的部分。"
+          },
+          {
+            "wordId": "cet:distance",
+            "status": "missing",
+            "evidence": null,
+            "hint": "试着用这个词描述画面中相关的部分。"
+          },
+          {
+            "wordId": "cet:scenery",
+            "status": "missing",
+            "evidence": null,
+            "hint": "试着用这个词描述画面中相关的部分。"
+          }
+        ],
+        "suggestions": [
+          {
+            "original": "There are people walking along a path.",
+            "revision": "Several people are walking along a path.",
+            "explanation": "Several 可以让对人数的描述更具体。"
+          }
+        ],
+        "retryPrompt": "Describe the people, the grassy area and the distant hills."
+      }
+    },
+    {
+      "id": "2",
+      "transcript": "Several people are walking along a path through a meadow. Hills in the distance create beautiful scenery.",
+      "audioResource": "demo-cet4-2",
+      "assessment": {
+        "goalResults": [
+          {
+            "goalId": "g1",
+            "status": "covered",
+            "evidence": "Several people are walking along a path through a meadow.",
+            "hint": null
+          },
+          {
+            "goalId": "g2",
+            "status": "covered",
+            "evidence": "a path through a meadow",
+            "hint": null
+          },
+          {
+            "goalId": "g3",
+            "status": "covered",
+            "evidence": "Hills in the distance create beautiful scenery.",
+            "hint": null
+          }
+        ],
+        "vocabularyResults": [
+          {
+            "wordId": "cet:path",
+            "status": "used",
+            "evidence": "a path",
+            "hint": null
+          },
+          {
+            "wordId": "cet:meadow",
+            "status": "used",
+            "evidence": "a meadow",
+            "hint": null
+          },
+          {
+            "wordId": "cet:distance",
+            "status": "used",
+            "evidence": "in the distance",
+            "hint": null
+          },
+          {
+            "wordId": "cet:scenery",
+            "status": "used",
+            "evidence": "scenery",
+            "hint": null
+          }
+        ],
+        "suggestions": [],
+        "retryPrompt": "Describe another familiar place."
+      }
+    }
+  ]
+}
