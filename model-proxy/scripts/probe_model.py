@@ -8,6 +8,8 @@ import time
 import httpx
 
 from app.config import Settings, ROOT
+from app.schemas import Level
+from app.vocabulary import search_vocabulary
 
 DEFAULT_IMAGE = ROOT.parent / "SightSpeak" / "Resources" / "park-walkway.jpg"
 
@@ -45,7 +47,7 @@ def main() -> int:
         print("Model configuration or API key is missing")
         return 1
     try:
-        with httpx.Client(timeout=90) as client:
+        with httpx.Client(timeout=90, trust_env=settings.trust_env) as client:
             text = request_json(client, settings, "text", 'Return only JSON {"result":"ready"}.')
             if text.get("result") != "ready":
                 raise ValueError("Text probe did not return the expected value")
@@ -57,10 +59,30 @@ def main() -> int:
             if not isinstance(vision.get("observations"), list) or not isinstance(vision.get("queryTerms"), list):
                 raise ValueError("Image probe does not include observations and queryTerms lists")
             print("Image observations:", json.dumps(vision["observations"], ensure_ascii=False)[:800])
+            # Use a controlled sample of real entries to verify that the model can
+            # select from retrieved IDs rather than inventing vocabulary entries.
+            words = search_vocabulary(["path", "pedestrian", "meadow", "landscape", "distance"], Level.CET6)
+            if len(words) < 3:
+                raise ValueError("Build the real vocabulary index before running the probe")
+            candidates = [{"id": word.id, "lemma": word.lemma, "levels": word.levels, "meaning": word.meaningZh} for word in words]
+            task = request_json(client, settings, "retrieval-grounded task", json.dumps({
+                "instructions": "Generate a CET-6 picture-description exercise. Return JSON with title, prompt, exactly three observable goals (each has hint and reference), and selectedWordIds (3–5 candidate IDs). Choose only words from candidates that fit the visible facts.",
+                "observations": vision["observations"],
+                "candidates": candidates,
+            }, ensure_ascii=False))
+            selected = task.get("selectedWordIds")
+            if (not isinstance(task.get("title"), str) or not isinstance(task.get("prompt"), str)
+                    or not isinstance(task.get("goals"), list) or len(task["goals"]) != 3
+                    or not all(isinstance(goal, dict) and goal.get("hint") and goal.get("reference") for goal in task["goals"])
+                    or not isinstance(selected, list) or not 3 <= len(selected) <= 5
+                    or len(set(selected)) != len(selected) or not set(selected) <= {word.id for word in words}):
+                raise ValueError("Task probe did not return valid goals and actual vocabulary IDs")
+            print("Task selected word IDs:", selected)
             result = request_json(client, settings, "assessment", """Return JSON with `statuses` mapping the four target words pedestrian, path, landscape, distance to one of used, equivalent, missing, misused, uncertain. Scene: people walking on a path across a grassy landscape, distant hills. Answer: Several people are walking on a path; the distance is a bicycle. Use only the confirmed response as evidence. Include `explanations` keyed by each target. Evaluate meaning as well as word spelling.""")
             print("Assessment statuses:", json.dumps(result.get("statuses", {}), ensure_ascii=False)[:500])
-            if not isinstance(result.get("statuses"), dict) or not {"pedestrian", "path", "landscape", "distance"} <= result["statuses"].keys():
-                raise ValueError("Assessment probe is incomplete")
+            expected = {"pedestrian": "equivalent", "path": "used", "landscape": "missing", "distance": "misused"}
+            if result.get("statuses") != expected:
+                raise ValueError("Assessment probe does not match the manually checked expected statuses")
     except (RuntimeError, ValueError, KeyError, IndexError, TypeError, httpx.HTTPError) as exc:
         print(str(exc).replace(settings.api_key, "[redacted]"))
         return 1

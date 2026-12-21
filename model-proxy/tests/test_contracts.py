@@ -2,11 +2,13 @@ import json
 from pathlib import Path
 import tempfile
 import unittest
+from unittest.mock import patch
 
 from fastapi.testclient import TestClient
 from pydantic import ValidationError
 
 from app.main import app
+from app.config import Settings
 from app.schemas import Assessment, SceneTask, Level
 from app.vocabulary import build_database, search_vocabulary
 
@@ -14,6 +16,12 @@ FIXTURES = Path(__file__).resolve().parents[2] / "SightSpeak" / "Resources"
 
 
 class ContractTests(unittest.TestCase):
+    def test_model_network_policy_defaults_to_direct_and_can_opt_in(self):
+        with patch.dict("os.environ", {"MODEL_TRUST_ENV": "false"}):
+            self.assertFalse(Settings.load().trust_env)
+        with patch.dict("os.environ", {"MODEL_TRUST_ENV": "true"}):
+            self.assertTrue(Settings.load().trust_env)
+
     def test_shared_demo_fixtures(self):
         for file in FIXTURES.glob("demo-cet*.json"):
             data = json.loads(file.read_text())

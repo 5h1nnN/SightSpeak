@@ -12,6 +12,7 @@ class Settings:
     base_url: str
     model: str
     api_key: str = field(repr=False)
+    trust_env: bool = False
 
     @classmethod
     def load(cls) -> "Settings":
@@ -20,6 +21,7 @@ class Settings:
             base_url=os.environ.get("MODEL_BASE_URL", "").rstrip("/"),
             model=os.environ.get("MODEL_NAME", ""),
             api_key=os.environ.get("MODEL_API_KEY", ""),
+            trust_env=os.environ.get("MODEL_TRUST_ENV", "false").strip().lower() in {"1", "true", "yes", "on"},
         )
 
     @property
