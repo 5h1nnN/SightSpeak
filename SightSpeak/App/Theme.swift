@@ -1,0 +1,101 @@
+import SwiftUI
+
+extension Color {
+    static let canvas = Color(red: 0.96, green: 0.96, blue: 0.93)
+    static let ink = Color(red: 0.12, green: 0.20, blue: 0.17)
+    static let forest = Color(red: 0.15, green: 0.33, blue: 0.26)
+    static let leaf = Color(red: 0.85, green: 0.90, blue: 0.80)
+    static let muted = Color(red: 0.36, green: 0.42, blue: 0.37)
+    static let warm = Color(red: 0.91, green: 0.84, blue: 0.65)
+    static let paper = Color(red: 1, green: 1, blue: 0.98)
+}
+
+struct PrimaryButtonStyle: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .font(.system(.headline, design: .rounded))
+            .frame(maxWidth: .infinity)
+            .padding(.vertical, 16)
+            .foregroundStyle(.white)
+            .background(Color.forest, in: RoundedRectangle(cornerRadius: 18))
+            .opacity(configuration.isPressed ? 0.75 : 1)
+    }
+}
+
+struct SecondaryButtonStyle: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .font(.system(.subheadline, design: .rounded).weight(.semibold))
+            .frame(maxWidth: .infinity)
+            .padding(.vertical, 13)
+            .foregroundStyle(Color.forest)
+            .background(Color.leaf, in: RoundedRectangle(cornerRadius: 15))
+            .opacity(configuration.isPressed ? 0.75 : 1)
+    }
+}
+
+extension View {
+    func paperCard(padding: CGFloat = 18) -> some View {
+        self.padding(padding)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(Color.paper, in: RoundedRectangle(cornerRadius: 20))
+    }
+}
+
+struct StateBadge: View {
+    let label: String
+    let color: Color
+
+    var body: some View {
+        Text(label)
+            .font(.caption.weight(.semibold))
+            .padding(.horizontal, 10)
+            .padding(.vertical, 6)
+            .foregroundStyle(color)
+            .background(color.opacity(0.12), in: Capsule())
+    }
+}
+
+struct SceneImage: View {
+    let data: Data?
+    var height: CGFloat = 180
+
+    var body: some View {
+        GeometryReader { geometry in
+            if let data, let uiImage = UIImage(data: data) {
+                Image(uiImage: uiImage)
+                    .resizable()
+                    .scaledToFill()
+                    .frame(width: geometry.size.width, height: height)
+                    .clipped()
+            } else {
+                Color.leaf.overlay(Image(systemName: "photo").font(.largeTitle).foregroundStyle(Color.forest))
+            }
+        }
+        .frame(height: height)
+        .clipShape(RoundedRectangle(cornerRadius: 18))
+        .accessibilityLabel("练习场景图片")
+    }
+}
+
+extension VocabularyStatus {
+    var color: Color {
+        switch self {
+        case .used: .forest
+        case .equivalent: .blue
+        case .missing: .brown
+        case .misused: .orange
+        case .uncertain: .muted
+        }
+    }
+}
+
+extension GoalStatus {
+    var color: Color {
+        switch self {
+        case .covered: .forest
+        case .missing: .brown
+        case .uncertain: .muted
+        }
+    }
+}

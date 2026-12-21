@@ -1,0 +1,190 @@
+import PhotosUI
+import SwiftUI
+import UniformTypeIdentifiers
+
+struct ImageConfirmationView: View {
+    @ObservedObject var model: PracticeViewModel
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 20) {
+                StateBadge(label: model.level.title, color: .forest)
+                Text("观察你的场景").font(.system(.largeTitle, design: .serif).weight(.semibold))
+                SceneImage(data: model.imageData, height: 280)
+                if model.isDemo {
+                    StateBadge(label: "内置示范 · 预设任务与反馈", color: .forest)
+                    Text("练习将使用真实词库中的场景词汇与两段预设回答，展示两轮学习流程。")
+                        .foregroundStyle(Color.muted)
+                    Button("开始练习") { model.beginPractice() }
+                        .buttonStyle(PrimaryButtonStyle())
+                        .accessibilityIdentifier("begin-practice")
+                } else {
+                    Text("照片已准备好") .font(.headline)
+                    Text("实时图像分析服务正在接入。当前可使用内置场景完成完整的练习示范。") .foregroundStyle(Color.muted)
+                    Button("体验内置示范") { model.chooseDemo() }.buttonStyle(PrimaryButtonStyle())
+                }
+                Button("重新选图") { model.finish() }.buttonStyle(SecondaryButtonStyle())
+            }
+            .padding(24)
+        }
+        .navigationTitle("确认场景")
+        .navigationBarTitleDisplayMode(.inline)
+    }
+}
+
+struct ExpressionPracticeView: View {
+    @ObservedObject var model: PracticeViewModel
+    @StateObject private var audio = AudioPracticeService()
+    @State private var importingAudio = false
+    @FocusState private var editing: Bool
+
+    var body: some View {
+        ScrollView {
+            if let session = model.session {
+                VStack(alignment: .leading, spacing: 18) {
+                    HStack {
+                        StateBadge(label: session.mode.label, color: .forest)
+                        Spacer()
+                        Text("第 \(model.currentRound) / 2 轮")
+                            .font(.caption.weight(.semibold)).foregroundStyle(Color.muted)
+                    }
+                    SceneImage(data: model.imageData, height: 168)
+                    VStack(alignment: .leading, spacing: 10) {
+                        Text(session.task.title).font(.system(.title2, design: .serif).weight(.semibold))
+                        Text(session.task.prompt).font(.body.weight(.medium))
+                        if model.currentRound == 2, let attempt = model.latestAttempt {
+                            Text(attempt.assessment.retryPrompt).font(.subheadline).foregroundStyle(Color.muted)
+                            let selected = session.task.vocabulary.filter { session.practiceWordIds.contains($0.id) }
+                            if !selected.isEmpty {
+                                Text("试着使用：" + selected.map(\.lemma).joined(separator: " · "))
+                                    .font(.subheadline.weight(.semibold)).foregroundStyle(Color.forest)
+                            }
+                        }
+                    }
+                    .paperCard()
+                    vocabularyHints(session.task)
+                    VStack(alignment: .leading, spacing: 12) {
+                        HStack {
+                            Text("开口练习").font(.headline)
+                            Spacer()
+                            Text(String(format: "%02d:%02d", Int(audio.elapsed) / 60, Int(audio.elapsed) % 60))
+                                .font(.system(.title3, design: .monospaced).weight(.medium))
+                                .foregroundStyle(audio.isRecording ? .red : Color.muted)
+                        }
+                        Button {
+                            if audio.isRecording { audio.stopRecording() }
+                            else { Task { await audio.startRecording(limit: session.task.level.durationLimit) } }
+                        } label: {
+                            Label(audio.isRecording ? "停止录音" : "开始录音", systemImage: audio.isRecording ? "stop.circle.fill" : "mic.fill")
+                        }
+                        .buttonStyle(PrimaryButtonStyle())
+                        .accessibilityIdentifier("record-button")
+                        HStack {
+                            Button { importingAudio = true } label: { Label("导入音频", systemImage: "waveform") }
+                                .buttonStyle(SecondaryButtonStyle())
+                            if audio.audioURL != nil {
+                                Button { audio.togglePlayback() } label: {
+                                    Label(audio.isPlaying ? "停止" : "回放", systemImage: audio.isPlaying ? "stop.fill" : "play.fill")
+                                }
+                                .buttonStyle(SecondaryButtonStyle())
+                                .accessibilityIdentifier("play-audio")
+                            }
+                        }
+                        if audio.audioURL != nil {
+                            Button {
+                                Task { await audio.transcribe { model.transcript = $0 } }
+                            } label: {
+                                if audio.isTranscribing { ProgressView().tint(Color.forest) }
+                                else { Label("转写为英文", systemImage: "text.bubble") }
+                            }
+                            .buttonStyle(SecondaryButtonStyle())
+                            .disabled(audio.isTranscribing || audio.isRecording)
+                            .accessibilityIdentifier("transcribe-audio")
+                        }
+                        if let message = audio.message { Text(message).font(.footnote).foregroundStyle(Color.muted) }
+                    }
+                    .paperCard()
+                    VStack(alignment: .leading, spacing: 12) {
+                        Text("确认英文回答").font(.headline)
+                        TextEditor(text: $model.transcript)
+                            .font(.body)
+                            .frame(minHeight: 106)
+                            .scrollContentBackground(.hidden)
+                            .padding(8)
+                            .background(Color.canvas, in: RoundedRectangle(cornerRadius: 12))
+                            .focused($editing)
+                            .accessibilityIdentifier("transcript-editor")
+                        if let scenario = model.scenario {
+                            Text("选择一段示范回答，可回放预录音频。")
+                                .font(.caption).foregroundStyle(Color.muted)
+                            HStack {
+                                ForEach(scenario.answers) { answer in
+                                    Button("示例 \(answer.id)") {
+                                        model.selectAnswer(answer)
+                                        audio.selectSample(answer.audioURL)
+                                        editing = false
+                                    }
+                                    .buttonStyle(SecondaryButtonStyle())
+                                    .accessibilityIdentifier("sample-answer-\(answer.id)")
+                                }
+                            }
+                        }
+                        Button(model.currentRound == 1 ? "查看反馈" : "查看练习结果") {
+                            editing = false
+                            model.submit()
+                        }
+                        .buttonStyle(PrimaryButtonStyle())
+                        .accessibilityIdentifier("submit-answer")
+                        .disabled(audio.isRecording || audio.isTranscribing)
+                    }
+                    .paperCard()
+                }
+                .padding(24)
+            }
+        }
+        .scrollDismissesKeyboard(.interactively)
+        .navigationTitle("情景表达")
+        .navigationBarTitleDisplayMode(.inline)
+        .fileImporter(isPresented: $importingAudio, allowedContentTypes: [.audio]) { result in
+            if case .success(let url) = result { audio.importAudio(from: url) }
+        }
+        .onDisappear { audio.reset() }
+        .onChange(of: model.currentRound) { _, _ in audio.reset() }
+    }
+
+    private func vocabularyHints(_ task: SceneTask) -> some View {
+        VStack(alignment: .leading, spacing: 10) {
+            HStack {
+                Text("词汇提示").font(.headline)
+                Spacer()
+                Text("已查看 \(model.revealedWordIds.count)/\(task.vocabulary.count)").font(.caption).foregroundStyle(Color.muted)
+            }
+            if task.vocabulary.isEmpty {
+                Text("本轮暂无匹配词汇，可直接描述图片。").font(.subheadline).foregroundStyle(Color.muted)
+            }
+            ForEach(Array(task.vocabulary.enumerated()), id: \.element.id) { index, word in
+                if model.revealedWordIds.contains(word.id) {
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text(word.lemma).font(.headline)
+                        Text(word.meaningZh + " · " + word.collocation).font(.subheadline).foregroundStyle(Color.muted)
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(12)
+                    .background(Color.leaf, in: RoundedRectangle(cornerRadius: 12))
+                } else {
+                    Button { model.reveal(word) } label: {
+                        HStack {
+                            Image(systemName: "lightbulb")
+                            Text("查看词汇提示 \(index + 1)")
+                            Spacer()
+                            Image(systemName: "chevron.right").font(.caption)
+                        }
+                    }
+                    .buttonStyle(SecondaryButtonStyle())
+                    .accessibilityIdentifier("hint-\(index)")
+                }
+            }
+        }
+        .paperCard()
+    }
+}
