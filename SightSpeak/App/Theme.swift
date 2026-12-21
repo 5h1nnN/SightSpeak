@@ -15,6 +15,7 @@ struct PrimaryButtonStyle: ButtonStyle {
         configuration.label
             .font(.system(.headline, design: .rounded))
             .frame(maxWidth: .infinity)
+            .padding(.horizontal, 16)
             .padding(.vertical, 16)
             .foregroundStyle(.white)
             .background(Color.forest, in: RoundedRectangle(cornerRadius: 18))
@@ -27,6 +28,7 @@ struct SecondaryButtonStyle: ButtonStyle {
         configuration.label
             .font(.system(.subheadline, design: .rounded).weight(.semibold))
             .frame(maxWidth: .infinity)
+            .padding(.horizontal, 14)
             .padding(.vertical, 13)
             .foregroundStyle(Color.forest)
             .background(Color.leaf, in: RoundedRectangle(cornerRadius: 15))

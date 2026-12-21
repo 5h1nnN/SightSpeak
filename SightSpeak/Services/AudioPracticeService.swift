@@ -16,12 +16,17 @@ final class AudioPracticeService: NSObject, ObservableObject {
     private var player: AVAudioPlayer?
     private var timer: Timer?
     private var ownedFile: URL?
+    private var speechRecognizer: SFSpeechRecognizer?
     private var recognitionTask: SFSpeechRecognitionTask?
     private var recognitionID = UUID()
+    private var recordingRequestID = UUID()
 
     func startRecording(limit: Int) async {
         guard !isRecording else { return }
+        let requestID = UUID()
+        recordingRequestID = requestID
         let allowed = await AVAudioApplication.requestRecordPermission()
+        guard recordingRequestID == requestID else { return }
         guard allowed else {
             message = "麦克风不可用。你可以导入音频或手动输入英文回答。"
             return
@@ -114,6 +119,12 @@ final class AudioPracticeService: NSObject, ObservableObject {
         let id = UUID()
         recognitionID = id
         isTranscribing = true
+        message = nil
+        Task { [weak self] in
+            try? await Task.sleep(for: .seconds(20))
+            guard let self, self.recognitionID == id, self.isTranscribing else { return }
+            self.cancelTranscription(message: "转写超时。你可以重试或手动输入。")
+        }
         let status = await withCheckedContinuation { (continuation: CheckedContinuation<SFSpeechRecognizerAuthorizationStatus, Never>) in
             SFSpeechRecognizer.requestAuthorization { continuation.resume(returning: $0) }
         }
@@ -128,34 +139,41 @@ final class AudioPracticeService: NSObject, ObservableObject {
         let request = SFSpeechURLRecognitionRequest(url: audioURL)
         request.shouldReportPartialResults = false
         request.requiresOnDeviceRecognition = recognizer.supportsOnDeviceRecognition
+        speechRecognizer = recognizer
         recognitionTask = recognizer.recognitionTask(with: request) { [weak self] result, error in
             Task { @MainActor in
                 guard let self, self.recognitionID == id else { return }
                 if let result, result.isFinal {
                     self.isTranscribing = false
                     self.recognitionTask = nil
+                    self.speechRecognizer = nil
+                    self.message = "转写完成，请确认英文文本。"
                     onResult(result.bestTranscription.formattedString)
                 } else if let error {
                     self.isTranscribing = false
                     self.recognitionTask = nil
+                    self.speechRecognizer = nil
                     self.message = "转写未完成：\(error.localizedDescription)。你可以手动输入。"
                 }
             }
         }
-        Task { [weak self] in
-            try? await Task.sleep(for: .seconds(20))
-            guard let self, self.recognitionID == id, self.isTranscribing else { return }
-            self.recognitionTask?.cancel()
-            self.isTranscribing = false
-            self.recognitionID = UUID()
-            self.message = "转写超时。你可以重试或手动输入。"
-        }
     }
 
-    func reset() {
+    func cancelTranscription(message: String = "已取消转写。你可以手动输入英文回答。") {
         recognitionID = UUID()
         recognitionTask?.cancel()
         recognitionTask = nil
+        speechRecognizer = nil
+        isTranscribing = false
+        self.message = message
+    }
+
+    func reset() {
+        recordingRequestID = UUID()
+        recognitionID = UUID()
+        recognitionTask?.cancel()
+        recognitionTask = nil
+        speechRecognizer = nil
         recorder?.stop()
         recorder = nil
         player?.stop()

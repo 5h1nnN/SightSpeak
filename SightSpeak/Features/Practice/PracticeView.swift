@@ -91,15 +91,24 @@ struct ExpressionPracticeView: View {
                             }
                         }
                         if audio.audioURL != nil {
-                            Button {
-                                Task { await audio.transcribe { model.transcript = $0 } }
-                            } label: {
-                                if audio.isTranscribing { ProgressView().tint(Color.forest) }
-                                else { Label("转写为英文", systemImage: "text.bubble") }
+                            if audio.isTranscribing {
+                                HStack {
+                                    ProgressView().tint(Color.forest)
+                                    Text("正在转写…").font(.subheadline)
+                                    Spacer()
+                                    Button("取消") { audio.cancelTranscription() }
+                                        .accessibilityIdentifier("cancel-transcription")
+                                }
+                            } else {
+                                Button {
+                                    Task { await audio.transcribe { model.transcript = $0 } }
+                                } label: {
+                                    Label("转写为英文", systemImage: "text.bubble")
+                                }
+                                .buttonStyle(SecondaryButtonStyle())
+                                .disabled(audio.isRecording)
+                                .accessibilityIdentifier("transcribe-audio")
                             }
-                            .buttonStyle(SecondaryButtonStyle())
-                            .disabled(audio.isTranscribing || audio.isRecording)
-                            .accessibilityIdentifier("transcribe-audio")
                         }
                         if let message = audio.message { Text(message).font(.footnote).foregroundStyle(Color.muted) }
                     }
