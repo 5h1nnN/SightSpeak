@@ -28,7 +28,7 @@ SightSpeak 是面向中国大学生的 iOS 情景英语词汇与口语训练应�
 
 ## 项目状态
 
-当前进入 M1 技术验证阶段。产品设计、GitHub 仓库、模型服务配置及目标模拟器已确定。iOS 工程、模型代理服务、真实词库和演示样本将在实施阶段陆续建立。
+M1 技术可行性验证、M2 可交互双轮示范原型均已完成。本机模拟器、真实词库、音频及同济模型的图片理解、检索增强任务生成和结构化反馈已验证。M3 将接入实际任务及评价 API。
 
 ## 项目文档
 
@@ -37,13 +37,15 @@ SightSpeak 是面向中国大学生的 iOS 情景英语词汇与口语训练应�
 | [期末项目要求](documentation/期末项目要求.md) | 课程原始任务、MVP 范围与技术要求 |
 | [项目设计文档](documentation/项目设计文档.md) | 产品功能、交互流程、AI 检索、技术架构、数据接口与验收标准 |
 | [开发实施计划](documentation/开发实施计划.md) | 开发顺序、任务拆解、里程碑、测试及答辩交付清单 |
+| [素材与词库来源](documentation/素材与词库来源.md) | 图片、合成音频和真实分级词库的来源与版本 |
+| [M1 与 M2 验证记录](documentation/M1-M2验证记录.md) | 实测结果、测试方法、当前限制及待验证条件 |
 | [AGENTS.md](AGENTS.md) | 仓库开发与协作指引 |
 
 ## 开发环境
 
 - 本机已安装 Xcode 27.2，主要使用 iPhone 18 Pro 模拟器（iOS 27.2）；备选 iPhone 17 Pro（iOS 26.4）。开发和验收均使用本机模拟器。
 - 使用模拟器相册导入真实场景照片，使用可用的 Mac 麦克风或导入预录音频；系统转写不可用时支持确认或手动输入文本。
-- 本机模型代理计划采用 Python/FastAPI 与 SQLite，CET 词库待验证来源和等级。
+- 本机模型代理采用 Python/FastAPI 与 SQLite，已导入 ECDICT 派生的公开分级词库，共 5,760 个归一化词条。
 
 ### 模型服务配置
 
@@ -53,8 +55,39 @@ SightSpeak 是面向中国大学生的 iOS 情景英语词汇与口语训练应�
 MODEL_BASE_URL=https://agi.tongji.edu.cn/v1
 MODEL_NAME=Qwen4-35B-A3B
 MODEL_API_KEY=
+MODEL_TRUST_ENV=false
 ```
 
-`.env` 由 Git 忽略，模型代理在启动时从环境变量或该文件读取配置。获得 API Key 后，需验证指定模型的文本、图片输入及结构化输出能力。
+`.env` 由 Git 忽略，模型代理在启动时从环境变量或该文件读取配置。`MODEL_TRUST_ENV=false` 让面向同济服务的 HTTP 客户端单独直连，避免继承 Clash Verge 的系统代理；已实测全局代理开启时同济文本与图片请求均可正常使用。若换用需要代理的模型供应商，可将此配置设为 `true`。
 
-项目初始化阶段将根据实际工程补充构建、运行、服务配置及词库导入命令。
+## 本地运行
+
+### iOS 客户端
+
+打开 `SightSpeak.xcodeproj`，选择共享 scheme `SightSpeak`、iPhone 18 Pro（iOS 27.2）模拟器，运行应用。首页选择难度后点击「开始示范练习」，确认场景并选择示例 1 / 2，能够查看两轮预设反馈与词汇变化。相册入口可预览真实图片；实时模型任务接口正在实施。
+
+### 模型代理及词库
+
+在仓库根目录执行：
+
+```sh
+cd model-proxy
+python3 -m venv .venv
+.venv/bin/python -m pip install -r requirements.txt
+.venv/bin/python -m app.vocabulary
+.venv/bin/python -m uvicorn app.main:app --host 127.0.0.1 --port 8000
+```
+
+`/health` 可用于本机代理连通性验证；M2 已定义任务及评价数据契约，真实 `/v1/scenes`、`/v1/assessments` 将在 M3 实现。开启另一终端，在 `model-proxy` 目录运行 `.venv/bin/python -m unittest discover -s tests -v` 验证契约和词库。运行 `.venv/bin/python -m scripts.probe_model` 进行指定模型的文本、图像、真实词库候选任务生成及结构化反馈探测。
+
+### 模拟器测试
+
+打开 iPhone 18 Pro 模拟器后，在仓库根目录运行 `xcrun simctl addmedia booted SightSpeak/Resources/park-walkway.jpg` 导入测试照片。启动本机模型代理，必要时在模拟器中允许麦克风及语音识别，然后执行：
+
+```sh
+xcodebuild -project SightSpeak.xcodeproj -scheme SightSpeak \
+  -destination 'platform=iOS Simulator,name=iPhone 18 Pro,OS=27.2' \
+  -parallel-testing-enabled NO CODE_SIGNING_ALLOWED=NO test
+```
+
+测试覆盖固定目标对比、分级示范、实际音频回放与录音、代理连通性及模拟器页面操作。Speech 不可用时可保留音频并手动确认文本。

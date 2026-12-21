@@ -29,7 +29,7 @@
 - `model-proxy/`：Python/FastAPI 模型代理、SQLite 词库检索、提示词、服务端测试及词库导入脚本。
 - `documentation/`：课程要求、项目设计、开发实施计划及后续技术验证和答辩材料。
 
-指定模型服务为 `https://agi.tongji.edu.cn/v1`，模型名 `Qwen4-35B-A3B`。环境变量名称为 `MODEL_BASE_URL`、`MODEL_NAME`、`MODEL_API_KEY`，本地配置使用 `model-proxy/.env`，可提交模板为 `model-proxy/.env.example`。模型文本、图片和结构化输出能力以实际验证为准。
+指定模型服务为 `https://agi.tongji.edu.cn/v1`，模型名 `Qwen4-35B-A3B`。环境变量名称为 `MODEL_BASE_URL`、`MODEL_NAME`、`MODEL_API_KEY`、`MODEL_TRUST_ENV`，本地配置使用 `model-proxy/.env`，可提交模板为 `model-proxy/.env.example`。M1 已验证模型的文本、图片及结构化任务和反馈输出。当前同济服务必须独立直连：使用 `httpx.Client` 或 `httpx.AsyncClient` 时传入 `trust_env=settings.trust_env`（本项目默认 `false`），保留系统代理供其他应用使用。
 
 以实际生成的工程和依赖为准。优先使用系统框架和简单可靠的实现，保持设计中的模块边界。控制外部依赖数量，避免仅为未来功能引入额外架构。
 
