@@ -1,5 +1,6 @@
 import asyncio
 import unittest
+from unittest.mock import patch
 
 from starlette.requests import Request
 
@@ -27,6 +28,26 @@ class DisconnectTests(unittest.IsolatedAsyncioTestCase):
         response = await asyncio.wait_for(run_model_request(request, operation, 5), 1)
         self.assertEqual(response.status_code, 499)
         self.assertTrue(cancelled.is_set())
+
+    async def test_disconnect_while_waiting_for_a_model_slot(self):
+        unavailable = asyncio.Semaphore(0)
+        entered = False
+
+        async def receive():
+            return {"type": "http.disconnect"}
+
+        async def operation():
+            nonlocal entered
+            entered = True
+            return "unused"
+
+        request = Request({"type": "http", "path": "/v1/scenes", "headers": []}, receive)
+        with patch("app.main.model_slots", unavailable):
+            response = await asyncio.wait_for(run_model_request(request, operation, 5), 1)
+            self.assertEqual(response.status_code, 499)
+            self.assertFalse(entered)
+            unavailable.release()
+            self.assertTrue(await asyncio.wait_for(unavailable.acquire(), 1))
 
     async def test_normal_completion_cancels_disconnect_listener(self):
         listener_stopped = asyncio.Event()

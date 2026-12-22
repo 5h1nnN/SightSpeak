@@ -159,6 +159,7 @@ final class PracticeFlowTests: XCTestCase {
                     XCTAssertTrue(app.buttons[wordID].label.contains("想练这个词"))
                     tap(app.buttons[wordID], in: app)
                     XCTAssertTrue(app.buttons[wordID].label.contains("已选为重练词"))
+                    Thread.sleep(forTimeInterval: 0.3)
                     capture(app, named: "SightSpeak-M5-park-word-feedback")
                 }
             }
@@ -184,10 +185,17 @@ final class PracticeFlowTests: XCTestCase {
     private func enterAnswer(_ text: String, in app: XCUIApplication) {
         let editor = app.textViews["transcript-editor"]
         tap(editor, in: app)
+        dismissKeyboardTutorial(in: app)
         editor.typeText(text)
         XCTAssertEqual(editor.value as? String, text)
         let done = app.buttons["editor-done"]
         if done.exists && done.isHittable { done.tap() }
+    }
+
+    private func dismissKeyboardTutorial(in app: XCUIApplication) {
+        // A freshly booted simulator may show the system QuickPath tutorial.
+        let tutorial = app.buttons.matching(NSPredicate(format: "label == %@ OR label == %@", "Continue", "继续")).firstMatch
+        if tutorial.exists && tutorial.isHittable { tutorial.tap() }
     }
 
     private func evaluateAnswer(in app: XCUIApplication, destination: String, sample: String, round: Int) -> Bool {
@@ -231,6 +239,180 @@ final class PracticeFlowTests: XCTestCase {
         capture(app, named: "SightSpeak-M4-replaced-photo")
         tap(app.buttons["exit-practice"], in: app)
         XCTAssertTrue(app.buttons["choose-photo"].waitForExistence(timeout: 5))
+    }
+
+    func testAdaptiveLayoutAndLongAnswer() throws {
+        let app = XCUIApplication()
+        continueAfterFailure = false
+        app.launch()
+        tap(app.buttons["level-CET6"], in: app)
+        capture(app, named: "SightSpeak-M6-adaptive-home")
+        tap(app.buttons["start-demo"], in: app)
+        tap(app.buttons["begin-practice"], in: app)
+        XCTAssertTrue(app.buttons["jump-to-answer"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["jump-to-answer"].isHittable)
+        capture(app, named: "SightSpeak-M6-adaptive-practice")
+        tap(app.buttons["jump-to-answer"], in: app)
+        let editor = app.textViews["transcript-editor"]
+        XCTAssertTrue(editor.waitForExistence(timeout: 5))
+        dismissKeyboardTutorial(in: app)
+        let text = "Several pedestrians are walking along a path surrounded by a wide meadow. The distant landscape includes low hills, a pale sky and a kite. People are enjoying the open space with their dogs, and a picnic table stands near the grassy field."
+        editor.typeText(text)
+        XCTAssertEqual(editor.value as? String, text)
+        XCTAssertTrue(app.buttons["editor-done"].isHittable)
+        capture(app, named: "SightSpeak-M6-adaptive-keyboard")
+        tap(app.buttons["editor-done"], in: app)
+        XCTAssertTrue(app.buttons["submit-answer"].isHittable)
+        tap(app.buttons["sample-answer-1"], in: app)
+        tap(app.buttons["submit-answer"], in: app)
+        XCTAssertTrue(app.navigationBars["练习反馈"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["retry-practice"].isHittable)
+        XCTAssertEqual(app.staticTexts["first-coverage-value"].label, "1/3")
+        capture(app, named: "SightSpeak-M6-adaptive-feedback")
+        tap(app.buttons["retry-practice"], in: app)
+        tap(app.buttons["sample-answer-2"], in: app)
+        tap(app.buttons["submit-answer"], in: app)
+        XCTAssertTrue(app.navigationBars["练习结果"].waitForExistence(timeout: 5))
+        XCTAssertEqual(app.staticTexts["coverage-metric"].label, "1/3 → 3/3")
+        XCTAssertEqual(app.staticTexts["vocabulary-metric"].label, "1/4 → 4/4")
+        XCTAssertTrue(app.buttons["finish-practice"].isHittable)
+        capture(app, named: "SightSpeak-M6-adaptive-result")
+        tap(app.buttons["finish-practice"], in: app)
+        XCTAssertTrue(app.buttons["choose-photo"].waitForExistence(timeout: 5))
+    }
+
+    func testFeedbackDetailsAreExpandable() throws {
+        let app = XCUIApplication()
+        continueAfterFailure = false
+        app.launch()
+        tap(app.buttons["level-CET6"], in: app)
+        tap(app.buttons["start-demo"], in: app)
+        tap(app.buttons["begin-practice"], in: app)
+        tap(app.buttons["sample-answer-1"], in: app)
+        tap(app.buttons["submit-answer"], in: app)
+        XCTAssertTrue(app.navigationBars["练习反馈"].waitForExistence(timeout: 5))
+        let detail = app.buttons.matching(NSPredicate(format: "identifier == %@ OR label == %@", "word-details-cet:landscape", "例句与图片依据")).firstMatch
+        tap(detail, in: app)
+        XCTAssertTrue(app.staticTexts["The path crosses the grassy landscape."].exists)
+        capture(app, named: "SightSpeak-M6-expanded-word")
+        tap(app.buttons["retry-practice"], in: app)
+        tap(app.buttons["sample-answer-2"], in: app)
+        tap(app.buttons["submit-answer"], in: app)
+        XCTAssertTrue(app.navigationBars["练习结果"].waitForExistence(timeout: 5))
+        let goal = app.buttons.matching(NSPredicate(format: "identifier == %@ OR label == %@", "goal-evidence-g1", "查看两轮依据")).firstMatch
+        tap(goal, in: app)
+        XCTAssertTrue(app.staticTexts["There are people walking along a path."].exists)
+        capture(app, named: "SightSpeak-M6-expanded-evidence")
+    }
+
+    func testMediaPermissionRecovery() throws {
+        let app = XCUIApplication()
+        continueAfterFailure = false
+        app.launch()
+        addUIInterruptionMonitor(withDescription: "Deny media permission") { alert in
+            for label in ["Don't Allow", "Don’t Allow", "不允许", "拒绝"] where alert.buttons[label].firstMatch.exists {
+                alert.buttons[label].firstMatch.tap()
+                return true
+            }
+            return false
+        }
+        tap(app.buttons["start-demo"], in: app)
+        tap(app.buttons["begin-practice"], in: app)
+        tap(app.buttons["record-button"], in: app)
+        let recording = app.buttons.matching(NSPredicate(format: "identifier == %@ AND label CONTAINS %@", "record-button", "停止录音")).firstMatch
+        let audioMessage = app.staticTexts["audio-message"]
+        if !recording.exists && !audioMessage.waitForExistence(timeout: 3) { app.tap() }
+        if recording.exists {
+            recording.tap()
+            print("M6_MIC: previously granted, recorded and stopped")
+        } else {
+            XCTAssertTrue(audioMessage.waitForExistence(timeout: 10))
+            XCTAssertTrue(audioMessage.label.contains("麦克风权限未开启"))
+            XCTAssertTrue(app.links["audio-settings"].exists || app.buttons["audio-settings"].exists)
+            print("M6_MIC_DENIED: \(audioMessage.label)")
+            capture(app, named: "SightSpeak-M6-microphone-denied")
+        }
+        enterAnswer("There are people walking along a path.", in: app)
+        tap(app.buttons["submit-answer"], in: app)
+        XCTAssertTrue(app.navigationBars["练习反馈"].waitForExistence(timeout: 5))
+        tap(app.buttons["retry-practice"], in: app)
+        tap(app.buttons["sample-answer-2"], in: app)
+        app.swipeDown()
+        tap(app.buttons["transcribe-audio"], in: app)
+        if !audioMessage.waitForExistence(timeout: 3) { app.tap() }
+        XCTAssertTrue(audioMessage.waitForExistence(timeout: 30))
+        print("M6_SPEECH: \(audioMessage.label)")
+        capture(app, named: "SightSpeak-M6-speech-recovery")
+        if app.staticTexts["audio-message"].label.contains("语音识别权限未开启") {
+            XCTAssertTrue(app.links["audio-settings"].exists || app.buttons["audio-settings"].exists)
+        }
+        // Restore the authored English sample if system recognition changed it.
+        app.swipeUp()
+        tap(app.buttons["sample-answer-2"], in: app)
+        tap(app.buttons["submit-answer"], in: app)
+        XCTAssertTrue(app.navigationBars["练习结果"].waitForExistence(timeout: 5))
+    }
+
+    @MainActor
+    func testOfflineSceneFallback() async throws {
+        let request = URLRequest(url: URL(string: "http://127.0.0.1:8000/health")!, timeoutInterval: 1)
+        if let (_, response) = try? await URLSession.shared.data(for: request),
+           (response as? HTTPURLResponse)?.statusCode == 200 {
+            throw XCTSkip("Run this test separately with the local model proxy stopped.")
+        }
+        let app = XCUIApplication()
+        continueAfterFailure = false
+        app.launch()
+        tap(app.buttons["start-live-sample"], in: app)
+        XCTAssertTrue(app.staticTexts["照片已准备好"].waitForExistence(timeout: 10))
+        tap(app.buttons["generate-scene"], in: app)
+        XCTAssertTrue(app.staticTexts["暂时无法生成任务"].waitForExistence(timeout: 15))
+        XCTAssertTrue(app.buttons["generate-scene"].exists)
+        capture(app, named: "SightSpeak-M6-offline-error")
+        tap(app.buttons["scene-demo-fallback"], in: app)
+        tap(app.buttons["begin-practice"], in: app)
+        XCTAssertEqual(app.staticTexts["scene-mode"].label, "内置示范")
+        tap(app.buttons["sample-answer-1"], in: app)
+        tap(app.buttons["submit-answer"], in: app)
+        XCTAssertTrue(app.navigationBars["练习反馈"].waitForExistence(timeout: 5))
+        XCTAssertEqual(app.staticTexts["feedback-mode"].label, "内置示范 · 第 1 轮反馈")
+        capture(app, named: "SightSpeak-M6-offline-demo")
+    }
+
+    func testCameraPermissionFallback() throws {
+        let app = XCUIApplication()
+        continueAfterFailure = false
+        app.launch()
+        tap(app.buttons["start-live-sample"], in: app)
+        XCTAssertTrue(app.staticTexts["照片已准备好"].waitForExistence(timeout: 10))
+        let camera = app.buttons["capture-photo"]
+        guard camera.exists else {
+            XCTAssertTrue(app.buttons["replace-photo"].exists)
+            print("M6_CAMERA_UNAVAILABLE: album and sample remain usable")
+            return
+        }
+        addUIInterruptionMonitor(withDescription: "Deny camera permission") { alert in
+            for label in ["Don't Allow", "Don’t Allow", "不允许", "拒绝"] where alert.buttons[label].firstMatch.exists {
+                alert.buttons[label].firstMatch.tap()
+                return true
+            }
+            return false
+        }
+        tap(camera, in: app)
+        let dismiss = app.buttons.matching(NSPredicate(format: "identifier == %@ OR label IN %@", "DismissButton", ["Dismiss", "Cancel", "取消", "关闭"])).firstMatch
+        if !dismiss.exists && !app.alerts.firstMatch.waitForExistence(timeout: 3) { app.tap() }
+        if app.alerts.firstMatch.waitForExistence(timeout: 4) {
+            let alert = app.alerts.firstMatch
+            XCTAssertTrue(alert.staticTexts.allElementsBoundByIndex.map(\.label).joined().contains("相机权限未开启"))
+            print("M6_CAMERA_DENIED: album fallback available")
+            tap(alert.buttons["知道了"], in: app)
+        } else {
+            XCTAssertTrue(dismiss.waitForExistence(timeout: 7))
+            dismiss.tap()
+            print("M6_CAMERA: previously granted, camera cancelled")
+        }
+        XCTAssertTrue(app.staticTexts["照片已准备好"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["replace-photo"].exists)
     }
 
     func testCameraEntryReturnsToPreviewWhenCancelled() throws {
@@ -326,7 +508,7 @@ final class PracticeFlowTests: XCTestCase {
     }
 
     private func tap(_ element: XCUIElement, in app: XCUIApplication, file: StaticString = #filePath, line: UInt = #line) {
-        for _ in 0..<9 {
+        for _ in 0..<18 {
             if element.exists && element.isHittable { element.tap(); return }
             app.swipeUp()
         }

@@ -153,6 +153,22 @@ final class SceneStateTests: XCTestCase {
     }
 
     @MainActor
+    func testFastReplacementIgnoresObsoletePhotoFailure() async throws {
+        let model = PracticeViewModel()
+        let previous = model.loadPhoto {
+            try? await Task.sleep(for: .milliseconds(200))
+            return Data("old invalid image".utf8)
+        }
+        await model.chooseLiveSample().value
+        let image = try XCTUnwrap(model.preparedImage)
+        await previous.value
+        XCTAssertEqual(model.preparedImage, image)
+        XCTAssertEqual(model.step, .preview)
+        XCTAssertNil(model.error)
+        XCTAssertFalse(model.loadingImage)
+    }
+
+    @MainActor
     func testCancelledPhotoImportCannotRestoreExitedPreview() async throws {
         let model = PracticeViewModel()
         let sample = try XCTUnwrap(model.sampleImage)
@@ -259,6 +275,17 @@ final class SceneAPITests: XCTestCase {
             XCTAssertEqual(error, .invalidResponse)
         }
     }
+    func testNetworkUnavailableMapsToRetryableFailure() async throws {
+        SceneURLProtocol.response = { _ in throw URLError(.notConnectedToInternet) }
+        do {
+            _ = try await makeAPI().generateScene(image: Data([1]), level: .cet4, sessionID: UUID(), requestID: UUID())
+            XCTFail("Expected unavailable network")
+        } catch let error as PracticeRequestFailure {
+            XCTAssertEqual(error, .unavailable)
+            XCTAssertTrue(error.retryable)
+        }
+    }
+
     func testAssessmentRequestContainsOriginalTaskSessionRoundAndConfirmedText() async throws {
         let scenario = try DemoPracticeService().scenario(level: .cet6)
         let answer = scenario.answers[1]
