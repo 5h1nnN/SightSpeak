@@ -23,20 +23,28 @@ final class PracticeViewModel: ObservableObject {
     @Published var error: String?
     @Published private(set) var loadingImage = false
     @Published private(set) var generatingScene = false
-    @Published private(set) var sceneFailure: SceneRequestFailure?
+    @Published private(set) var sceneFailure: PracticeRequestFailure?
+    @Published private(set) var submittingAssessment = false
+    @Published private(set) var assessmentFailure: PracticeRequestFailure?
     @Published private(set) var currentRound = 1
     @Published private(set) var scenario: DemoScenario?
 
+    let audio = AudioPracticeService()
     private let demoService = DemoPracticeService()
     private let sceneService: any SceneGenerating
+    private let assessmentService: any AssessmentEvaluating
     private var imageRequestID: UUID?
     private var imageTask: Task<Void, Never>?
     private var sceneRequestID: UUID?
     private var sceneTask: Task<Void, Never>?
     private var pendingSessionID: UUID?
+    private var assessmentRequestID: UUID?
+    private var assessmentTask: Task<Void, Never>?
+    private var retainedAudioFiles: Set<URL> = []
 
-    init(sceneService: any SceneGenerating = SceneAPI()) {
+    init(sceneService: any SceneGenerating = PracticeAPI(), assessmentService: any AssessmentEvaluating = PracticeAPI()) {
         self.sceneService = sceneService
+        self.assessmentService = assessmentService
     }
 
     var sampleImage: Data? {
@@ -156,7 +164,7 @@ final class PracticeViewModel: ObservableObject {
                 // Cancellation is a navigation action, not a failed exercise.
             } catch {
                 guard let self, self.isCurrentScene(requestID, sessionID: sessionID, level: requestedLevel), !Task.isCancelled else { return }
-                self.sceneFailure = (error as? SceneRequestFailure) ?? .unavailable
+                self.sceneFailure = (error as? PracticeRequestFailure) ?? .unavailable
             }
             if let self, self.sceneRequestID == requestID {
                 self.generatingScene = false
@@ -181,41 +189,118 @@ final class PracticeViewModel: ObservableObject {
     }
 
     func reveal(_ word: SceneVocabulary) {
-        guard step == .practice, session?.task.vocabulary.contains(where: { $0.id == word.id }) == true else { return }
+        guard step == .practice, !submittingAssessment, session?.task.vocabulary.contains(where: { $0.id == word.id }) == true else { return }
         revealedWordIds.insert(word.id)
     }
 
     func selectAnswer(_ answer: DemoAnswer) {
-        guard session?.mode == .demo else { return }
+        guard step == .practice, !submittingAssessment, session?.mode == .demo else { return }
         transcript = answer.transcript
         error = nil
     }
 
-    func submit() {
-        guard step == .practice, var session else { return }
-        guard session.mode == .demo, let scenario else {
-            error = PracticeError.liveUnavailable.localizedDescription
-            return
+    @discardableResult
+    func submit() -> Task<Void, Never>? {
+        guard step == .practice, !submittingAssessment, !audio.isBusy,
+              assessmentFailure?.code != "VOCABULARY_VERSION_MISMATCH",
+              let session, session.attempts.count == currentRound - 1 else { return nil }
+        let confirmed = transcript.trimmingCharacters(in: .whitespacesAndNewlines)
+        let request = AssessmentRequest(sessionId: session.id, requestId: UUID(), task: session.task, round: currentRound, transcript: confirmed)
+        do { try request.validate() } catch {
+            self.error = error.localizedDescription
+            return nil
         }
-        guard session.attempts.count == currentRound - 1 else { return }
-        do {
-            let confirmed = transcript.trimmingCharacters(in: .whitespacesAndNewlines)
-            let assessment = try demoService.assess(transcript: confirmed, scenario: scenario)
-            session.attempts.append(Attempt(round: currentRound, transcript: confirmed, revealedWordIds: revealedWordIds, assessment: assessment))
-            self.session = session
-            error = nil
-            if currentRound == 1 {
-                let suggested = assessment.vocabularyResults.filter { $0.status == .missing || $0.status == .equivalent || $0.status == .misused }
-                self.session?.practiceWordIds = Set(suggested.prefix(2).map(\.wordId))
-                step = .feedback
-            } else {
-                step = .result
+        let revealed = revealedWordIds
+        audio.stopPlayback()
+        error = nil
+        assessmentFailure = nil
+        if session.mode == .demo {
+            do {
+                guard let scenario else { throw PracticeError.missingFixture }
+                let assessment = try demoService.assess(transcript: confirmed, scenario: scenario)
+                try acceptAssessment(assessment, for: request, revealed: revealed)
+            } catch { self.error = error.localizedDescription }
+            return nil
+        }
+
+        assessmentRequestID = request.requestId
+        submittingAssessment = true
+        let task = Task { [weak self, assessmentService] in
+            do {
+                let assessment = try await assessmentService.assess(request)
+                try Task.checkCancellation()
+                guard let self, self.isCurrentAssessment(request) else { return }
+                try self.acceptAssessment(assessment, for: request, revealed: revealed)
+            } catch is CancellationError {
+                // Cancellation preserves the input and recording for a retry.
+            } catch {
+                guard let self, self.isCurrentAssessment(request), !Task.isCancelled else { return }
+                self.assessmentFailure = (error as? PracticeRequestFailure) ?? .invalidAssessment
             }
-        } catch { self.error = error.localizedDescription }
+            if let self, self.assessmentRequestID == request.requestId {
+                self.assessmentRequestID = nil
+                self.assessmentTask = nil
+                self.submittingAssessment = false
+            }
+        }
+        assessmentTask = task
+        return task
+    }
+
+    private func isCurrentAssessment(_ request: AssessmentRequest) -> Bool {
+        assessmentRequestID == request.requestId && step == .practice
+            && session?.id == request.sessionId && currentRound == request.round
+            && session?.attempts.count == request.round - 1
+    }
+
+    private func acceptAssessment(_ assessment: Assessment, for request: AssessmentRequest, revealed: Set<String>) throws {
+        guard var session, session.id == request.sessionId, currentRound == request.round,
+              session.attempts.count == request.round - 1 else { return }
+        try assessment.validate(against: session.task, transcript: request.transcript)
+        let recording = audio.takeCompletedAudio()
+        if recording == nil { audio.reset() }
+        if let recording, recording.isTemporary { retainedAudioFiles.insert(recording.url) }
+        session.attempts.append(Attempt(round: request.round, audioURL: recording?.url,
+                                        transcript: request.transcript, revealedWordIds: revealed, assessment: assessment))
+        transcript = request.transcript
+        if request.round == 1 {
+            let suggested = assessment.vocabularyResults
+                .filter { [.missing, .equivalent, .misused].contains($0.status) }
+                .sorted { $0.status.feedbackPriority < $1.status.feedbackPriority }
+            session.practiceWordIds = Set(suggested.prefix(2).map(\.wordId))
+        }
+        self.session = session
+        assessmentFailure = nil
+        step = request.round == 1 ? .feedback : .result
+    }
+
+    func cancelAssessment() {
+        assessmentRequestID = nil
+        assessmentTask?.cancel()
+        assessmentTask = nil
+        submittingAssessment = false
+        assessmentFailure = nil
+    }
+
+    func restartScene() {
+        guard step == .practice, session?.mode == .live, preparedImage != nil else { return }
+        clearPractice()
+        pendingSessionID = UUID()
+        step = .preview
+    }
+
+    func canEditRound(sessionID: UUID, round: Int) -> Bool {
+        step == .practice && session?.id == sessionID && currentRound == round && !submittingAssessment
+    }
+
+    func clearTranscript(for sessionID: UUID, round: Int) {
+        guard canEditRound(sessionID: sessionID, round: round) else { return }
+        transcript = ""
+        assessmentFailure = nil
     }
 
     func togglePracticeWord(_ id: String) {
-        guard var session, session.task.vocabulary.contains(where: { $0.id == id }) else { return }
+        guard step == .feedback, var session, session.task.vocabulary.contains(where: { $0.id == id }) else { return }
         if session.practiceWordIds.contains(id) { session.practiceWordIds.remove(id) }
         else if session.practiceWordIds.count < 2 { session.practiceWordIds.insert(id) }
         self.session = session
@@ -223,6 +308,7 @@ final class PracticeViewModel: ObservableObject {
 
     func retryPractice() {
         guard step == .feedback, session?.attempts.count == 1 else { return }
+        audio.reset()
         currentRound = 2
         transcript = ""
         revealedWordIds = session?.practiceWordIds ?? []
@@ -242,6 +328,10 @@ final class PracticeViewModel: ObservableObject {
     }
 
     private func clearPractice() {
+        cancelAssessment()
+        audio.reset()
+        for url in retainedAudioFiles { try? FileManager.default.removeItem(at: url) }
+        retainedAudioFiles = []
         session = nil
         scenario = nil
         transcript = ""

@@ -59,7 +59,7 @@ struct SceneTask: Codable, Identifiable, Equatable {
                       && !word.levels.isEmpty && !word.observationIds.isEmpty
                       && Set(word.observationIds).isSubset(of: observationIDs)
                       && (expectedLevel == .cet6 || word.levels.contains(.cet4))
-              }) else { throw SceneRequestFailure.invalidResponse }
+              }) else { throw PracticeRequestFailure.invalidResponse }
     }
 }
 
@@ -77,6 +77,16 @@ enum GoalStatus: String, Codable, CaseIterable {
 
 enum VocabularyStatus: String, Codable, CaseIterable {
     case used, equivalent, missing, misused, uncertain
+
+    var feedbackPriority: Int {
+        switch self {
+        case .missing: 0
+        case .misused: 1
+        case .equivalent: 2
+        case .uncertain: 3
+        case .used: 4
+        }
+    }
 
     var label: String {
         switch self {
@@ -122,15 +132,25 @@ struct Assessment: Codable, Equatable {
               Set(goalResults.map(\.goalId)) == Set(task.goals.map(\.id)),
               vocabularyResults.count == task.vocabulary.count,
               Set(vocabularyResults.map(\.wordId)) == Set(task.vocabulary.map(\.wordId)),
-              suggestions.count <= 2 else { throw PracticeError.invalidAssessment }
+              suggestions.count <= 2,
+              !retryPrompt.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
+              suggestions.allSatisfy({ !$0.revision.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && !$0.explanation.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }) else { throw PracticeError.invalidAssessment }
 
         let evidence = goalResults.compactMap(\.evidence) + vocabularyResults.compactMap(\.evidence) + suggestions.map(\.original)
         guard evidence.allSatisfy({ !$0.isEmpty && transcript.contains($0) }) else {
             throw PracticeError.invalidAssessment
         }
-        guard goalResults.allSatisfy({ $0.status != .covered || $0.evidence != nil }),
+        func hasText(_ text: String?) -> Bool {
+            !(text ?? "").trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+        }
+        guard goalResults.allSatisfy({ result in
+                  result.status == .covered ? hasText(result.evidence) : hasText(result.hint)
+              }),
               vocabularyResults.allSatisfy({ result in
-                  ![.used, .equivalent, .misused].contains(result.status) || result.evidence != nil
+                  let requiresEvidence = [VocabularyStatus.used, .equivalent, .misused].contains(result.status)
+                  return (!requiresEvidence || hasText(result.evidence))
+                      && (result.status != .missing || result.evidence == nil)
+                      && (result.status == .used || hasText(result.hint))
               }) else { throw PracticeError.invalidAssessment }
     }
 }
@@ -141,6 +161,14 @@ struct AssessmentRequest: Codable {
     let task: SceneTask
     let round: Int
     let transcript: String
+
+    static let maxTranscriptLength = 4000
+
+    func validate() throws {
+        guard round == 1 || round == 2 else { throw PracticeError.invalidAssessment }
+        guard !transcript.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { throw PracticeError.blankAnswer }
+        guard transcript.unicodeScalars.count <= Self.maxTranscriptLength else { throw PracticeError.answerTooLong }
+    }
 }
 
 struct APIErrorResponse: Codable {
@@ -208,7 +236,7 @@ struct PracticeComparison {
 }
 
 enum PracticeError: LocalizedError {
-    case missingFixture, invalidAssessment, unsupportedDemoAnswer, blankAnswer, liveUnavailable
+    case missingFixture, invalidAssessment, unsupportedDemoAnswer, blankAnswer, answerTooLong
 
     var errorDescription: String? {
         switch self {
@@ -216,7 +244,7 @@ enum PracticeError: LocalizedError {
         case .invalidAssessment: "反馈数据与本轮任务不一致，请重试。"
         case .unsupportedDemoAnswer: "内置示范仅支持两段预设回答。请选择示例一或示例二后提交。"
         case .blankAnswer: "请输入或确认英文回答后再提交。"
-        case .liveUnavailable: "实时回答反馈暂未开放，你仍可查看任务词汇和练习表达。"
+        case .answerTooLong: "英文回答最多 4000 个字符，请缩短后再提交。"
         }
     }
 }

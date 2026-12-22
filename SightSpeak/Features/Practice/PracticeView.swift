@@ -63,7 +63,7 @@ struct ImageConfirmationView: View {
 
 struct ExpressionPracticeView: View {
     @ObservedObject var model: PracticeViewModel
-    @StateObject private var audio = AudioPracticeService()
+    @ObservedObject var audio: AudioPracticeService
     @State private var importingAudio = false
     @FocusState private var editing: Bool
 
@@ -77,10 +77,9 @@ struct ExpressionPracticeView: View {
                         StateBadge(label: session.task.level.title, color: .forest)
                             .accessibilityIdentifier("scene-level")
                         Spacer()
-                        if session.mode == .demo {
-                            Text("第 \(model.currentRound) / 2 轮")
-                                .font(.caption.weight(.semibold)).foregroundStyle(Color.muted)
-                        }
+                        Text("第 \(model.currentRound) / 2 轮")
+                            .font(.caption.weight(.semibold)).foregroundStyle(Color.muted)
+                            .accessibilityIdentifier("practice-round")
                     }
                     SceneImage(data: model.imageData, height: 190, contentMode: .fit)
                     VStack(alignment: .leading, spacing: 10) {
@@ -119,21 +118,34 @@ struct ExpressionPracticeView: View {
                         }
                         Button {
                             if audio.isRecording { audio.stopRecording() }
-                            else { Task { await audio.startRecording(limit: session.task.level.durationLimit) } }
+                            else {
+                                let round = model.currentRound
+                                Task {
+                                    guard model.canEditRound(sessionID: session.id, round: round) else { return }
+                                    if await audio.startRecording(limit: session.task.level.durationLimit) {
+                                        model.clearTranscript(for: session.id, round: round)
+                                    }
+                                }
+                            }
                         } label: {
-                            Label(audio.isRecording ? "停止录音" : "开始录音", systemImage: audio.isRecording ? "stop.circle.fill" : "mic.fill")
+                            Label(audio.isRecording ? "停止录音" : audio.audioURL == nil ? "开始录音" : "重新录音",
+                                  systemImage: audio.isRecording ? "stop.circle.fill" : "mic.fill")
                         }
                         .buttonStyle(PrimaryButtonStyle())
                         .accessibilityIdentifier("record-button")
+                        .disabled(model.submittingAssessment || (!audio.isRecording && audio.isBusy))
                         HStack {
-                            Button { importingAudio = true } label: { Label("导入音频", systemImage: "waveform") }
+                            Button { importingAudio = true } label: { Label(audio.isImporting ? "正在导入…" : "导入音频", systemImage: "waveform") }
                                 .buttonStyle(SecondaryButtonStyle())
+                                .accessibilityIdentifier("import-audio")
+                                .disabled(audio.isBusy || model.submittingAssessment)
                             if audio.audioURL != nil {
                                 Button { audio.togglePlayback() } label: {
                                     Label(audio.isPlaying ? "停止" : "回放", systemImage: audio.isPlaying ? "stop.fill" : "play.fill")
                                 }
                                 .buttonStyle(SecondaryButtonStyle())
                                 .accessibilityIdentifier("play-audio")
+                                .disabled(audio.isBusy || model.submittingAssessment)
                             }
                         }
                         if audio.audioURL != nil {
@@ -147,21 +159,36 @@ struct ExpressionPracticeView: View {
                                 }
                             } else {
                                 Button {
-                                    Task { await audio.transcribe { model.transcript = $0 } }
+                                    let round = model.currentRound
+                                    Task {
+                                        guard model.canEditRound(sessionID: session.id, round: round) else { return }
+                                        await audio.transcribe {
+                                            if model.canEditRound(sessionID: session.id, round: round) { model.transcript = $0 }
+                                        }
+                                    }
                                 } label: {
                                     Label("转写为英文", systemImage: "text.bubble")
                                 }
                                 .buttonStyle(SecondaryButtonStyle())
-                                .disabled(audio.isRecording)
+                                .disabled(audio.isBusy || model.submittingAssessment)
                                 .accessibilityIdentifier("transcribe-audio")
                             }
                         }
-                        if let message = audio.message { Text(message).font(.footnote).foregroundStyle(Color.muted) }
+                        if let message = audio.message {
+                            Text(message).font(.footnote).foregroundStyle(Color.muted)
+                                .accessibilityIdentifier("audio-message")
+                        }
+                        if audio.isPreparingRecording {
+                            ProgressView("正在请求录音权限…").font(.caption)
+                        }
                     }
                     .paperCard()
                     VStack(alignment: .leading, spacing: 12) {
                         Text("确认英文回答").font(.headline)
+                        Text("转写后请核对内容，也可直接输入英文。确认后将文本提交 AI 获取反馈。")
+                            .font(.footnote).foregroundStyle(Color.muted)
                         TextEditor(text: $model.transcript)
+                            .autocorrectionDisabled()
                             .font(.body)
                             .frame(minHeight: 106)
                             .scrollContentBackground(.hidden)
@@ -169,6 +196,7 @@ struct ExpressionPracticeView: View {
                             .background(Color.canvas, in: RoundedRectangle(cornerRadius: 12))
                             .focused($editing)
                             .accessibilityIdentifier("transcript-editor")
+                            .disabled(model.submittingAssessment || audio.isTranscribing || audio.isRecording || audio.isPreparingRecording || audio.isImporting)
                         if let scenario = model.scenario {
                             Text("选择一段示范回答，可回放预录音频。")
                                 .font(.caption).foregroundStyle(Color.muted)
@@ -181,22 +209,40 @@ struct ExpressionPracticeView: View {
                                     }
                                     .buttonStyle(SecondaryButtonStyle())
                                     .accessibilityIdentifier("sample-answer-\(answer.id)")
+                                    .disabled(audio.isBusy || model.submittingAssessment)
                                 }
                             }
                         }
-                        if session.mode == .demo {
-                            Button(model.currentRound == 1 ? "查看反馈" : "查看练习结果") {
+                        if model.submittingAssessment {
+                            HStack {
+                                ProgressView().tint(Color.forest)
+                                Text("正在评价本轮回答与词汇…").font(.subheadline)
+                            }
+                            Button("取消评价") { model.cancelAssessment() }
+                                .buttonStyle(SecondaryButtonStyle())
+                                .accessibilityIdentifier("cancel-assessment")
+                        } else {
+                            if let failure = model.assessmentFailure {
+                                VStack(alignment: .leading, spacing: 8) {
+                                    Label("暂时无法获取反馈", systemImage: "exclamationmark.circle")
+                                        .font(.headline)
+                                    Text(failure.message).font(.subheadline)
+                                }
+                                .accessibilityIdentifier("assessment-error")
+                                if !failure.retryable && failure.code != "ANSWER_TOO_LONG" {
+                                    Button("重新生成任务") { model.restartScene() }
+                                        .buttonStyle(SecondaryButtonStyle())
+                                        .accessibilityIdentifier("regenerate-task")
+                                }
+                            }
+                            Button(model.assessmentFailure?.retryable == true ? "重试评价" : model.currentRound == 1 ? "查看反馈" : "查看练习结果") {
                                 editing = false
                                 model.submit()
                             }
                             .buttonStyle(PrimaryButtonStyle())
                             .accessibilityIdentifier("submit-answer")
-                            .disabled(audio.isRecording || audio.isTranscribing)
-                        } else {
-                            Text("实时回答反馈暂未开放，你可以先查看词汇并练习表达。")
-                                .font(.footnote).foregroundStyle(Color.muted)
-                            Button("结束练习") { model.finish() }
-                                .buttonStyle(PrimaryButtonStyle())
+                            .disabled(audio.isBusy || model.transcript.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+                                      || model.assessmentFailure?.code == "VOCABULARY_VERSION_MISMATCH")
                         }
                     }
                     .paperCard()
@@ -207,11 +253,26 @@ struct ExpressionPracticeView: View {
         .scrollDismissesKeyboard(.interactively)
         .navigationTitle("情景表达")
         .navigationBarTitleDisplayMode(.inline)
-        .fileImporter(isPresented: $importingAudio, allowedContentTypes: [.audio]) { result in
-            if case .success(let url) = result { audio.importAudio(from: url) }
+        .toolbar {
+            ToolbarItemGroup(placement: .keyboard) {
+                Spacer()
+                Button("完成") { editing = false }
+                    .accessibilityIdentifier("editor-done")
+            }
         }
-        .onDisappear { audio.reset() }
-        .onChange(of: model.currentRound) { _, _ in audio.reset() }
+        .fileImporter(isPresented: $importingAudio, allowedContentTypes: [.audio]) { result in
+            switch result {
+            case .success(let url):
+                guard let sessionID = model.session?.id else { return }
+                let round = model.currentRound
+                Task {
+                    guard model.canEditRound(sessionID: sessionID, round: round) else { return }
+                    if await audio.importAudio(from: url) { model.clearTranscript(for: sessionID, round: round) }
+                }
+            case .failure:
+                audio.message = "无法打开音频文件，请重新选择。"
+            }
+        }
     }
 
     private func vocabularyHints(_ task: SceneTask) -> some View {
@@ -254,6 +315,7 @@ struct ExpressionPracticeView: View {
                     }
                     .buttonStyle(SecondaryButtonStyle())
                     .accessibilityIdentifier("hint-\(index)")
+                    .disabled(model.submittingAssessment)
                 }
             }
         }

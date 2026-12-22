@@ -66,7 +66,7 @@ private actor ControlledSceneService: SceneGenerating {
             if requests.indices.contains(index) { return requests[index] }
             try await Task.sleep(for: .milliseconds(10))
         }
-        throw SceneRequestFailure.timeout
+        throw PracticeRequestFailure.timeout
     }
 
     func complete(_ id: UUID, with result: Result<SceneTask, Error>) {
@@ -120,7 +120,7 @@ final class SceneStateTests: XCTestCase {
         let image = try XCTUnwrap(model.imageData)
         let first = try XCTUnwrap(model.beginPractice())
         let request = try await service.request(at: 0)
-        await service.complete(request.requestID, with: .failure(SceneRequestFailure.unavailable))
+        await service.complete(request.requestID, with: .failure(PracticeRequestFailure.unavailable))
         await first.value
         XCTAssertEqual(model.sceneFailure, .unavailable)
         XCTAssertEqual(model.step, .preview)
@@ -192,10 +192,10 @@ private final class SceneURLProtocol: URLProtocol {
 }
 
 final class SceneAPITests: XCTestCase {
-    private func makeAPI() -> SceneAPI {
+    private func makeAPI() -> PracticeAPI {
         let configuration = URLSessionConfiguration.ephemeral
         configuration.protocolClasses = [SceneURLProtocol.self]
-        return SceneAPI(session: URLSession(configuration: configuration))
+        return PracticeAPI(session: URLSession(configuration: configuration))
     }
 
     override func tearDown() {
@@ -246,7 +246,7 @@ final class SceneAPITests: XCTestCase {
         do {
             _ = try await api.generateScene(image: Data([1]), level: .cet4, sessionID: UUID(), requestID: UUID())
             XCTFail("Expected an API error")
-        } catch let error as SceneRequestFailure {
+        } catch let error as PracticeRequestFailure {
             XCTAssertEqual(error.code, "INVALID_IMAGE")
             XCTAssertEqual(error.message, "图片无法识别")
             XCTAssertFalse(error.retryable)
@@ -255,8 +255,63 @@ final class SceneAPITests: XCTestCase {
         do {
             _ = try await api.generateScene(image: Data([1]), level: .cet4, sessionID: UUID(), requestID: UUID())
             XCTFail("Expected a level mismatch")
-        } catch let error as SceneRequestFailure {
+        } catch let error as PracticeRequestFailure {
             XCTAssertEqual(error, .invalidResponse)
         }
     }
+    func testAssessmentRequestContainsOriginalTaskSessionRoundAndConfirmedText() async throws {
+        let scenario = try DemoPracticeService().scenario(level: .cet6)
+        let answer = scenario.answers[1]
+        let submitted = AssessmentRequest(sessionId: UUID(), requestId: UUID(), task: scenario.task, round: 2, transcript: answer.transcript)
+        SceneURLProtocol.response = { request in
+            XCTAssertEqual(request.url?.path, "/v1/assessments")
+            XCTAssertEqual(request.httpMethod, "POST")
+            XCTAssertEqual(request.timeoutInterval, 50)
+            XCTAssertEqual(request.value(forHTTPHeaderField: "Content-Type"), "application/json")
+            XCTAssertNil(request.value(forHTTPHeaderField: "Authorization"))
+            var body = request.httpBody ?? Data()
+            if body.isEmpty, let stream = request.httpBodyStream {
+                stream.open()
+                defer { stream.close() }
+                var buffer = [UInt8](repeating: 0, count: 4096)
+                while stream.hasBytesAvailable {
+                    let count = stream.read(&buffer, maxLength: buffer.count)
+                    guard count > 0 else { break }
+                    body.append(contentsOf: buffer.prefix(count))
+                }
+            }
+            let decoded = try JSONDecoder().decode(AssessmentRequest.self, from: body)
+            XCTAssertEqual(decoded.sessionId, submitted.sessionId)
+            XCTAssertEqual(decoded.requestId, submitted.requestId)
+            XCTAssertEqual(decoded.task, submitted.task)
+            XCTAssertEqual(decoded.round, submitted.round)
+            XCTAssertEqual(decoded.transcript, submitted.transcript)
+            return (200, try JSONEncoder().encode(answer.assessment))
+        }
+        let result = try await makeAPI().assess(submitted)
+        XCTAssertEqual(result, answer.assessment)
+    }
+
+    func testAssessmentRejectsUnrelatedEvidenceAndPreservesServerError() async throws {
+        let scenario = try DemoPracticeService().scenario(level: .cet4)
+        let request = AssessmentRequest(sessionId: UUID(), requestId: UUID(), task: scenario.task, round: 1, transcript: scenario.answers[0].transcript)
+        SceneURLProtocol.response = { _ in (200, try JSONEncoder().encode(scenario.answers[1].assessment)) }
+        do {
+            _ = try await makeAPI().assess(request)
+            XCTFail("Unrelated feedback must be rejected")
+        } catch let error as PracticeRequestFailure {
+            XCTAssertEqual(error, .invalidAssessment)
+        }
+        SceneURLProtocol.response = { _ in
+            (409, Data(#"{"code":"VOCABULARY_VERSION_MISMATCH","message":"词库版本已更新，请重新生成练习任务。","retryable":false}"#.utf8))
+        }
+        do {
+            _ = try await makeAPI().assess(request)
+            XCTFail("Version errors must not be treated as successful feedback")
+        } catch let error as PracticeRequestFailure {
+            XCTAssertEqual(error.code, "VOCABULARY_VERSION_MISMATCH")
+            XCTAssertFalse(error.retryable)
+        }
+    }
+
 }

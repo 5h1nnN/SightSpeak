@@ -2,20 +2,24 @@ import SwiftUI
 
 struct FeedbackView: View {
     @ObservedObject var model: PracticeViewModel
+    @ObservedObject var audio: AudioPracticeService
 
     var body: some View {
         ScrollView {
             if let session = model.session, let attempt = model.latestAttempt {
                 VStack(alignment: .leading, spacing: 18) {
-                    StateBadge(label: "内置示范 · 第 1 轮反馈", color: .forest)
+                    StateBadge(label: "\(session.mode.label) · 第 1 轮反馈", color: .forest)
+                        .accessibilityIdentifier("feedback-mode")
                     Text("发现新的表达可能").font(.system(.largeTitle, design: .serif).weight(.semibold))
                     HStack(spacing: 12) {
-                        MetricCard(title: "内容覆盖", value: "\(attempt.assessment.goalResults.filter { $0.status == .covered }.count)/\(session.task.goals.count)")
-                        MetricCard(title: "目标词使用", value: session.task.vocabulary.isEmpty ? "--" : "\(attempt.assessment.vocabularyResults.filter { $0.status == .used }.count)/\(session.task.vocabulary.count)")
+                        MetricCard(title: "内容覆盖", value: "\(attempt.assessment.goalResults.filter { $0.status == .covered }.count)/\(session.task.goals.count)", valueID: "first-coverage-value")
+                        MetricCard(title: "目标词使用", value: session.task.vocabulary.isEmpty ? "--" : "\(attempt.assessment.vocabularyResults.filter { $0.status == .used }.count)/\(session.task.vocabulary.count)", valueID: "first-vocabulary-value")
                     }
                     VStack(alignment: .leading, spacing: 12) {
                         Text("你的回答").font(.headline)
                         Text(attempt.transcript).font(.body)
+                            .accessibilityIdentifier("first-transcript")
+                        AttemptPlaybackButton(attempt: attempt, audio: audio)
                     }.paperCard()
                     VStack(alignment: .leading, spacing: 14) {
                         Text("内容反馈").font(.headline)
@@ -24,7 +28,13 @@ struct FeedbackView: View {
                                 HStack(alignment: .top) {
                                     VStack(alignment: .leading, spacing: 4) {
                                         Text(goal.hint).font(.subheadline.weight(.semibold))
+                                        if let evidence = result.evidence {
+                                            Text("原回答：\(evidence)").font(.caption).foregroundStyle(Color.muted)
+                                        }
                                         if let hint = result.hint { Text(hint).font(.caption).foregroundStyle(Color.muted) }
+                                        if result.status != .covered {
+                                            Text(goal.reference).font(.caption).foregroundStyle(Color.forest)
+                                        }
                                     }
                                     Spacer()
                                     StateBadge(label: result.status.label, color: result.status.color)
@@ -34,7 +44,7 @@ struct FeedbackView: View {
                     }.paperCard()
                     Text("词汇诊断").font(.title3.bold())
                     if session.task.vocabulary.isEmpty { Text("本轮无匹配词汇").foregroundStyle(Color.muted) }
-                    ForEach(session.task.vocabulary) { word in
+                    ForEach(orderedWords(session.task, assessment: attempt.assessment)) { word in
                         if let result = attempt.assessment.vocabularyResults.first(where: { $0.wordId == word.id }) {
                             VStack(alignment: .leading, spacing: 10) {
                                 HStack {
@@ -42,7 +52,13 @@ struct FeedbackView: View {
                                     Spacer()
                                     StateBadge(label: result.status.label, color: result.status.color)
                                 }
+                                Text(([word.partOfSpeech, word.levels.map { $0 == .cet4 ? "CET-4" : "CET-6" }.joined(separator: " / ")]
+                                      .filter { !$0.isEmpty }).joined(separator: " · "))
+                                    .font(.caption).foregroundStyle(Color.muted)
                                 Text(word.meaningZh).foregroundStyle(Color.muted)
+                                ForEach(session.task.observations.filter { word.observationIds.contains($0.id) }) { observation in
+                                    Text(observation.description).font(.caption).foregroundStyle(Color.muted)
+                                }
                                 Text(word.collocation).font(.subheadline.weight(.semibold)).foregroundStyle(Color.forest)
                                 Text(word.example).font(.subheadline)
                                 if let evidence = result.evidence { Text("原回答：\(evidence)").font(.caption).foregroundStyle(Color.muted) }
@@ -54,6 +70,7 @@ struct FeedbackView: View {
                                     Label(session.practiceWordIds.contains(word.id) ? "已选为重练词" : "想练这个词", systemImage: session.practiceWordIds.contains(word.id) ? "checkmark.circle.fill" : "plus.circle")
                                 }
                                 .buttonStyle(SecondaryButtonStyle())
+                                .accessibilityIdentifier("select-word-\(word.id)")
                                 .disabled(!session.practiceWordIds.contains(word.id) && session.practiceWordIds.count >= 2)
                             }
                             .paperCard()
@@ -62,13 +79,16 @@ struct FeedbackView: View {
                     if !attempt.assessment.suggestions.isEmpty {
                         VStack(alignment: .leading, spacing: 12) {
                             Text("表达建议").font(.headline)
-                            ForEach(attempt.assessment.suggestions, id: \.original) { suggestion in
+                            ForEach(Array(attempt.assessment.suggestions.enumerated()), id: \.offset) { _, suggestion in
                                 Text(suggestion.original).font(.subheadline).foregroundStyle(Color.muted)
                                 Text(suggestion.revision).font(.body.weight(.medium)).foregroundStyle(Color.forest)
                                 Text(suggestion.explanation).font(.subheadline)
                             }
                         }.paperCard()
                     }
+                    Text("已选择 \(session.practiceWordIds.count)/2 个重练词")
+                        .font(.subheadline).foregroundStyle(Color.muted)
+                        .accessibilityIdentifier("selected-word-count")
                     Button("开始第二轮表达") { model.retryPractice() }
                         .buttonStyle(PrimaryButtonStyle())
                         .accessibilityIdentifier("retry-practice")
@@ -80,17 +100,48 @@ struct FeedbackView: View {
         .navigationTitle("练习反馈")
         .navigationBarTitleDisplayMode(.inline)
     }
+
+    private func orderedWords(_ task: SceneTask, assessment: Assessment) -> [SceneVocabulary] {
+        let statuses = Dictionary(uniqueKeysWithValues: assessment.vocabularyResults.map { ($0.wordId, $0.status) })
+        return task.vocabulary.sorted {
+            (statuses[$0.id]?.feedbackPriority ?? Int.max) < (statuses[$1.id]?.feedbackPriority ?? Int.max)
+        }
+    }
+}
+
+struct AttemptPlaybackButton: View {
+    let attempt: Attempt
+    @ObservedObject var audio: AudioPracticeService
+
+    var body: some View {
+        if let url = attempt.audioURL {
+            Button {
+                if audio.audioURL != url { audio.selectSample(url) }
+                audio.togglePlayback()
+            } label: {
+                Label(audio.audioURL == url && audio.isPlaying ? "停止回放" : "回放第 \(attempt.round) 轮音频",
+                      systemImage: audio.audioURL == url && audio.isPlaying ? "stop.fill" : "play.fill")
+            }
+            .buttonStyle(SecondaryButtonStyle())
+            .accessibilityIdentifier("play-round-\(attempt.round)")
+            if audio.audioURL == url, let message = audio.message {
+                Text(message).font(.footnote).foregroundStyle(Color.muted)
+            }
+        }
+    }
 }
 
 struct MetricCard: View {
     let title: String
     let value: String
     var subtitle: String? = nil
+    var valueID: String? = nil
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             Text(title).font(.caption.weight(.semibold)).foregroundStyle(Color.muted)
             Text(value).font(.system(.title, design: .rounded).weight(.bold)).foregroundStyle(Color.forest)
+                .accessibilityIdentifier(valueID ?? title)
             if let subtitle { Text(subtitle).font(.caption).foregroundStyle(Color.muted) }
         }
         .paperCard(padding: 16)
@@ -99,19 +150,19 @@ struct MetricCard: View {
 
 struct PracticeResultView: View {
     @ObservedObject var model: PracticeViewModel
+    @ObservedObject var audio: AudioPracticeService
 
     var body: some View {
         ScrollView {
-            if let comparison = model.comparison {
+            if let comparison = model.comparison, let session = model.session {
                 VStack(alignment: .leading, spacing: 18) {
-                    StateBadge(label: "内置示范 · 两轮完成", color: .forest)
+                    StateBadge(label: "\(session.mode.label) · 两轮完成", color: .forest)
+                        .accessibilityIdentifier("result-mode")
                     Text("每一次开口，\n都有新的收获。")
                         .font(.system(.largeTitle, design: .serif).weight(.semibold))
                     HStack(spacing: 12) {
-                        MetricCard(title: "内容覆盖", value: "\(comparison.firstCoverage)/\(comparison.task.goals.count) → \(comparison.secondCoverage)/\(comparison.task.goals.count)", subtitle: deltaText(comparison.coverageChange))
-                            .accessibilityIdentifier("coverage-metric")
-                        MetricCard(title: "目标词使用", value: comparison.task.vocabulary.isEmpty ? "--" : "\(comparison.firstWordCount)/\(comparison.task.vocabulary.count) → \(comparison.secondWordCount)/\(comparison.task.vocabulary.count)", subtitle: comparison.task.vocabulary.isEmpty ? "暂无匹配词" : deltaText(comparison.wordChange))
-                            .accessibilityIdentifier("vocabulary-metric")
+                        MetricCard(title: "内容覆盖", value: "\(comparison.firstCoverage)/\(comparison.task.goals.count) → \(comparison.secondCoverage)/\(comparison.task.goals.count)", subtitle: deltaText(comparison.coverageChange), valueID: "coverage-metric")
+                        MetricCard(title: "目标词使用", value: comparison.task.vocabulary.isEmpty ? "--" : "\(comparison.firstWordCount)/\(comparison.task.vocabulary.count) → \(comparison.secondWordCount)/\(comparison.task.vocabulary.count)", subtitle: comparison.task.vocabulary.isEmpty ? "暂无匹配词" : deltaText(comparison.wordChange), valueID: "vocabulary-metric")
                     }
                     VStack(alignment: .leading, spacing: 12) {
                         Text("新增正确使用词").font(.headline)
@@ -138,23 +189,35 @@ struct PracticeResultView: View {
                                     Image(systemName: "arrow.right").foregroundStyle(Color.muted)
                                     StateBadge(label: second.status.label, color: second.status.color)
                                 }
+                                RoundEvidence(round: 1, evidence: first.evidence, hint: first.hint)
+                                RoundEvidence(round: 2, evidence: second.evidence, hint: second.hint)
+                                Divider()
                             }
                         }
                     }.paperCard()
                     VStack(alignment: .leading, spacing: 14) {
                         Text("词汇使用对比").font(.headline)
+                        if comparison.task.vocabulary.isEmpty { Text("本轮无匹配词汇").foregroundStyle(Color.muted) }
                         ForEach(comparison.task.vocabulary) { word in
                             if let first = comparison.first.assessment.vocabularyResults.first(where: { $0.wordId == word.id }), let second = comparison.second.assessment.vocabularyResults.first(where: { $0.wordId == word.id }) {
-                                HStack {
-                                    VStack(alignment: .leading, spacing: 3) {
+                                VStack(alignment: .leading, spacing: 6) {
+                                    HStack {
                                         Text(word.lemma).font(.headline)
-                                        if comparison.first.revealedWordIds.contains(word.id) { Text("首轮借助提示").font(.caption).foregroundStyle(Color.muted) }
+                                        Spacer()
+                                        if comparison.first.revealedWordIds.contains(word.id) {
+                                            Text("首轮查看过提示").font(.caption).foregroundStyle(Color.muted)
+                                        }
                                     }
-                                    Spacer()
-                                    StateBadge(label: first.status.label, color: first.status.color)
-                                    Image(systemName: "arrow.right").font(.caption).foregroundStyle(Color.muted)
-                                    StateBadge(label: second.status.label, color: second.status.color)
+                                    Text(word.meaningZh).font(.subheadline).foregroundStyle(Color.muted)
+                                    HStack {
+                                        StateBadge(label: first.status.label, color: first.status.color)
+                                        Image(systemName: "arrow.right").foregroundStyle(Color.muted)
+                                        StateBadge(label: second.status.label, color: second.status.color)
+                                    }
+                                    RoundEvidence(round: 1, evidence: first.evidence, hint: first.hint)
+                                    RoundEvidence(round: 2, evidence: second.evidence, hint: second.hint)
                                 }
+                                Divider()
                             }
                         }
                     }.paperCard()
@@ -162,10 +225,22 @@ struct PracticeResultView: View {
                         Text("两轮回答").font(.headline)
                         Text("第一次").font(.caption.weight(.medium)).foregroundStyle(Color.muted)
                         Text(comparison.first.transcript)
+                        AttemptPlaybackButton(attempt: comparison.first, audio: audio)
                         Divider()
                         Text("第二次").font(.caption.weight(.medium)).foregroundStyle(Color.muted)
                         Text(comparison.second.transcript)
+                        AttemptPlaybackButton(attempt: comparison.second, audio: audio)
                     }.paperCard()
+                    if !comparison.second.assessment.suggestions.isEmpty {
+                        VStack(alignment: .leading, spacing: 12) {
+                            Text("第二轮表达建议").font(.headline)
+                            ForEach(Array(comparison.second.assessment.suggestions.enumerated()), id: \.offset) { _, suggestion in
+                                Text(suggestion.original).font(.subheadline).foregroundStyle(Color.muted)
+                                Text(suggestion.revision).font(.body.weight(.medium)).foregroundStyle(Color.forest)
+                                Text(suggestion.explanation).font(.subheadline)
+                            }
+                        }.paperCard()
+                    }
                     Button("完成练习") { model.finish() }
                         .buttonStyle(PrimaryButtonStyle())
                         .accessibilityIdentifier("finish-practice")
@@ -181,5 +256,22 @@ struct PracticeResultView: View {
         if delta > 0 { return "增加 \(delta) 项" }
         if delta < 0 { return "减少 \(-delta) 项" }
         return "与第一轮持平"
+    }
+}
+
+private struct RoundEvidence: View {
+    let round: Int
+    let evidence: String?
+    let hint: String?
+
+    var body: some View {
+        if evidence != nil || hint != nil {
+            VStack(alignment: .leading, spacing: 3) {
+                Text("第 \(round) 轮").font(.caption.weight(.medium))
+                if let evidence { Text(evidence).font(.caption) }
+                if let hint { Text(hint).font(.caption) }
+            }
+            .foregroundStyle(Color.muted)
+        }
     }
 }
