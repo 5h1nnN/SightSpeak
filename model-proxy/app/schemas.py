@@ -2,7 +2,7 @@ from enum import Enum
 from typing import Literal
 from uuid import UUID
 
-from pydantic import BaseModel, ConfigDict, Field, model_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 
 class Contract(BaseModel):
@@ -110,6 +110,13 @@ class AssessmentRequest(Contract):
     task: SceneTask
     round: Literal[1, 2]
     transcript: str = Field(min_length=1, max_length=4000)
+
+    @field_validator("transcript")
+    @classmethod
+    def verified_text(cls, value: str) -> str:
+        if not value.strip():
+            raise ValueError("Confirmed transcript must not be blank")
+        return value
 
 
 class APIError(Contract):
