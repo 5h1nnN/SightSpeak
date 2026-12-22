@@ -10,7 +10,8 @@ from pydantic import ValidationError
 from app.main import app
 from app.config import Settings
 from app.schemas import Assessment, SceneTask, Level
-from app.vocabulary import build_database, search_vocabulary
+from app.inflections import inflect, match_forms
+from app.vocabulary import build_database, lookup_words, search_vocabulary, VocabularyUnavailable, VocabularyVersionMismatch, VERSION
 
 FIXTURES = Path(__file__).resolve().parents[2] / "SightSpeak" / "Resources"
 
@@ -64,4 +65,27 @@ class VocabularyTests(unittest.TestCase):
             for file in FIXTURES.glob("demo-cet*.json"):
                 task = SceneTask.model_validate(json.loads(file.read_text())["task"])
                 ids = {w.id for w in search_vocabulary([word.lemma for word in task.vocabulary], task.level, path=database)}
-                self.assertEqual(ids, {word.wordId for word in task.vocabulary})
+                self.assertTrue({word.wordId for word in task.vocabulary} <= ids)
+
+    def test_inflections_aliases_and_complete_word_boundaries(self):
+        self.assertIn("shelves", inflect("shelf", "n"))
+        self.assertIn("stirred", inflect("stir", "v"))
+        self.assertIn("bound", inflect("bind", "vt"))
+        self.assertIn("studies", inflect("study", "v"))
+        self.assertEqual(match_forms("A notebook and BOOKS.", ("book", "books")), ["BOOKS"])
+        self.assertEqual(match_forms("People are walking. Pedestrians walk.", ("pedestrian", "pedestrians")), ["Pedestrians"])
+        self.assertEqual(match_forms("an open path", ("open path",)), ["open path"])
+
+    def test_version_lookup_and_unavailable_index(self):
+        with tempfile.TemporaryDirectory() as folder:
+            database = Path(folder) / "test.sqlite3"
+            with self.assertRaises(VocabularyUnavailable):
+                search_vocabulary([], Level.CET4, path=database)
+            build_database(database)
+            ids = ["cet:shelf", "cet:pedestrian"]
+            self.assertEqual(set(lookup_words(ids, Level.CET4, VERSION, database)), {"cet:shelf"})
+            self.assertEqual(set(lookup_words(ids, Level.CET6, VERSION, database)), set(ids))
+            self.assertIn("shelves", lookup_words(ids, Level.CET6, VERSION, database)["cet:shelf"].forms)
+            self.assertIn("cet:stack", {w.id for w in search_vocabulary(["pile of books"], Level.CET4, path=database)})
+            with self.assertRaises(VocabularyVersionMismatch):
+                lookup_words(ids, Level.CET6, "outdated", database)
