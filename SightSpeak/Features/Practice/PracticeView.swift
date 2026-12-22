@@ -269,8 +269,10 @@ struct ExpressionPracticeView: View {
                     guard model.canEditRound(sessionID: sessionID, round: round) else { return }
                     if await audio.importAudio(from: url) { model.clearTranscript(for: sessionID, round: round) }
                 }
-            case .failure:
-                audio.message = "无法打开音频文件，请重新选择。"
+            case .failure(let error):
+                if (error as? CocoaError)?.code != .userCancelled {
+                    audio.message = "无法打开音频文件，请重新选择。"
+                }
             }
         }
     }

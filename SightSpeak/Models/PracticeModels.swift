@@ -134,6 +134,7 @@ struct Assessment: Codable, Equatable {
               Set(vocabularyResults.map(\.wordId)) == Set(task.vocabulary.map(\.wordId)),
               suggestions.count <= 2,
               !retryPrompt.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
+              retryPrompt.unicodeScalars.count <= 500,
               suggestions.allSatisfy({ !$0.revision.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && !$0.explanation.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }) else { throw PracticeError.invalidAssessment }
 
         let evidence = goalResults.compactMap(\.evidence) + vocabularyResults.compactMap(\.evidence) + suggestions.map(\.original)
@@ -144,7 +145,8 @@ struct Assessment: Codable, Equatable {
             !(text ?? "").trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
         }
         guard goalResults.allSatisfy({ result in
-                  result.status == .covered ? hasText(result.evidence) : hasText(result.hint)
+                  if result.status == .covered { return hasText(result.evidence) }
+                  return hasText(result.hint) && (result.status != .missing || result.evidence == nil)
               }),
               vocabularyResults.allSatisfy({ result in
                   let requiresEvidence = [VocabularyStatus.used, .equivalent, .misused].contains(result.status)
