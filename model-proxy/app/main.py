@@ -1,13 +1,14 @@
 import asyncio
+from collections.abc import Awaitable, Callable
 import logging
 from pathlib import Path
-from typing import Annotated
+from typing import Annotated, TypeVar
 from uuid import UUID
 
 import httpx
 from fastapi import Depends, FastAPI, File, Form, Request, UploadFile
 from fastapi.exceptions import RequestValidationError
-from fastapi.responses import JSONResponse
+from fastapi.responses import JSONResponse, Response
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from app.config import Settings
@@ -18,7 +19,7 @@ from app.practice import evaluate_answer, generate_scene
 from app.schemas import Assessment, AssessmentRequest, Level, SceneTask
 from app.vocabulary import DATABASE, VocabularyUnavailable, VocabularyVersionMismatch
 
-log = logging.getLogger(__name__)
+log = logging.getLogger("uvicorn.error")
 SCENE_LIMIT = MAX_IMAGE_BYTES + 64 * 1024
 ASSESSMENT_LIMIT = 128 * 1024
 
@@ -65,6 +66,39 @@ class BodyLimitMiddleware:
 app = FastAPI(title="SightSpeak model proxy", version="0.2.0")
 app.add_middleware(BodyLimitMiddleware)
 model_slots = asyncio.Semaphore(2)
+T = TypeVar("T")
+
+
+async def run_model_request(request: Request, operation: Callable[[], Awaitable[T]], timeout: float) -> T | Response:
+    """Cancel work promptly when the client leaves, including queued requests."""
+    async def run() -> T:
+        try:
+            async with asyncio.timeout(timeout), model_slots:
+                return await operation()
+        except TimeoutError as exc:
+            raise ServiceError(ErrorCode.MODEL_TIMEOUT) from exc
+
+    async def wait_for_disconnect() -> None:
+        while True:
+            message = await request.receive()
+            if message["type"] == "http.disconnect":
+                return
+
+    work = asyncio.create_task(run())
+    disconnect = asyncio.create_task(wait_for_disconnect())
+    try:
+        done, _ = await asyncio.wait((work, disconnect), return_when=asyncio.FIRST_COMPLETED)
+        if work in done:
+            return await work
+        await disconnect
+        log.info("Client disconnected during %s", request.url.path)
+        return Response(status_code=499)
+    finally:
+        for task in (work, disconnect):
+            if not task.done():
+                task.cancel()
+        await asyncio.gather(work, disconnect, return_exceptions=True)
+
 
 
 def get_settings() -> Settings:
@@ -120,7 +154,7 @@ def health():
 
 @app.post("/v1/scenes", response_model=SceneTask)
 async def scenes(
-    image: Annotated[UploadFile, File()], level: Annotated[Level, Form()],
+    http_request: Request, image: Annotated[UploadFile, File()], level: Annotated[Level, Form()],
     sessionId: Annotated[UUID, Form()], requestId: Annotated[UUID, Form()],
     settings: Annotated[Settings, Depends(get_settings)], model: Annotated[Model, Depends(get_model)],
     db_path: Annotated[Path, Depends(get_database)],
@@ -130,20 +164,14 @@ async def scenes(
         prepared = await asyncio.to_thread(prepare_image, data, image.content_type)
     finally:
         await image.close()
-    try:
-        async with asyncio.timeout(60), model_slots:
-            return await generate_scene(model, settings, prepared, level, sessionId, requestId, db_path)
-    except TimeoutError as exc:
-        raise ServiceError(ErrorCode.MODEL_TIMEOUT) from exc
+    return await run_model_request(
+        http_request, lambda: generate_scene(model, settings, prepared, level, sessionId, requestId, db_path), 60
+    )
 
 
 @app.post("/v1/assessments", response_model=Assessment)
 async def assessments(
-    request: AssessmentRequest, settings: Annotated[Settings, Depends(get_settings)],
+    http_request: Request, request: AssessmentRequest, settings: Annotated[Settings, Depends(get_settings)],
     model: Annotated[Model, Depends(get_model)], db_path: Annotated[Path, Depends(get_database)],
 ):
-    try:
-        async with asyncio.timeout(40), model_slots:
-            return await evaluate_answer(model, settings, request, db_path)
-    except TimeoutError as exc:
-        raise ServiceError(ErrorCode.MODEL_TIMEOUT) from exc
+    return await run_model_request(http_request, lambda: evaluate_answer(model, settings, request, db_path), 40)
