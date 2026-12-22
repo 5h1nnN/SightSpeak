@@ -42,6 +42,25 @@ struct SceneTask: Codable, Identifiable, Equatable {
     let observations: [SceneObservation]
     let goals: [ExpressionGoal]
     let vocabulary: [SceneVocabulary]
+
+    func validateLive(for expectedLevel: CETLevel) throws {
+        let observationIDs = Set(observations.map(\.id))
+        let goalIDs = Set(goals.map(\.id))
+        let wordIDs = Set(vocabulary.map(\.id))
+        guard level == expectedLevel, !id.isEmpty, !vocabularyVersion.isEmpty,
+              !title.isEmpty, !prompt.isEmpty, !observations.isEmpty,
+              observationIDs.count == observations.count,
+              observations.allSatisfy({ !$0.id.isEmpty && !$0.description.isEmpty }),
+              goals.count == 3, goalIDs.count == 3,
+              goals.allSatisfy({ !$0.id.isEmpty && !$0.hint.isEmpty && !$0.reference.isEmpty }),
+              vocabulary.count <= 5, wordIDs.count == vocabulary.count,
+              vocabulary.allSatisfy({ word in
+                  !word.id.isEmpty && !word.lemma.isEmpty && !word.meaningZh.isEmpty && !word.collocation.isEmpty
+                      && !word.levels.isEmpty && !word.observationIds.isEmpty
+                      && Set(word.observationIds).isSubset(of: observationIDs)
+                      && (expectedLevel == .cet6 || word.levels.contains(.cet4))
+              }) else { throw SceneRequestFailure.invalidResponse }
+    }
 }
 
 enum GoalStatus: String, Codable, CaseIterable {
@@ -154,11 +173,17 @@ enum PracticeMode: String, Codable {
 }
 
 struct PracticeSession: Identifiable {
-    let id = UUID()
+    let id: UUID
     let task: SceneTask
     let mode: PracticeMode
     var attempts: [Attempt] = []
     var practiceWordIds: Set<String> = []
+
+    init(id: UUID = UUID(), task: SceneTask, mode: PracticeMode) {
+        self.id = id
+        self.task = task
+        self.mode = mode
+    }
 }
 
 struct PracticeComparison {
@@ -191,7 +216,7 @@ enum PracticeError: LocalizedError {
         case .invalidAssessment: "反馈数据与本轮任务不一致，请重试。"
         case .unsupportedDemoAnswer: "内置示范仅支持两段预设回答。请选择示例一或示例二后提交。"
         case .blankAnswer: "请输入或确认英文回答后再提交。"
-        case .liveUnavailable: "实时图片分析正在接入。你可以切换至内置示范，体验完整流程。"
+        case .liveUnavailable: "实时回答反馈暂未开放，你仍可查看任务词汇和练习表达。"
         }
     }
 }
