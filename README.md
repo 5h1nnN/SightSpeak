@@ -28,7 +28,7 @@ SightSpeak 是面向中国大学生的 iOS 情景英语词汇与口语训练应�
 
 ## 项目状态
 
-M1 技术可行性验证、M2 可交互双轮示范原型均已完成。本机模拟器、真实词库、音频及同济模型的图片理解、检索增强任务生成和结构化反馈已验证。M3 将接入实际任务及评价 API。
+M1 技术验证、M2 可交互双轮示范原型及 M3 真实词库与模型代理 API 均已实现。本机服务器可使用同济模型生成真实场景任务，并对两轮回答进行结构化评价。iOS 仍提供 M2 示范流程，实时 API 接入将在 M4、M5 完成。
 
 ## 项目文档
 
@@ -39,6 +39,7 @@ M1 技术可行性验证、M2 可交互双轮示范原型均已完成。本机�
 | [开发实施计划](documentation/开发实施计划.md) | 开发顺序、任务拆解、里程碑、测试及答辩交付清单 |
 | [素材与词库来源](documentation/素材与词库来源.md) | 图片、合成音频和真实分级词库的来源与版本 |
 | [M1 与 M2 验证记录](documentation/M1-M2验证记录.md) | 实测结果、测试方法、当前限制及待验证条件 |
+| [M3 验证记录](documentation/M3验证记录.md) | 正式 API、词库追溯、错误恢复和真实场景双轮评价 |
 | [AGENTS.md](AGENTS.md) | 仓库开发与协作指引 |
 
 ## 开发环境
@@ -64,7 +65,7 @@ MODEL_TRUST_ENV=false
 
 ### iOS 客户端
 
-打开 `SightSpeak.xcodeproj`，选择共享 scheme `SightSpeak`、iPhone 18 Pro（iOS 27.2）模拟器，运行应用。首页选择难度后点击「开始示范练习」，确认场景并选择示例 1 / 2，能够查看两轮预设反馈与词汇变化。相册入口可预览真实图片；实时模型任务接口正在实施。
+打开 `SightSpeak.xcodeproj`，选择共享 scheme `SightSpeak`、iPhone 18 Pro（iOS 27.2）模拟器，运行应用。首页选择难度后点击「开始示范练习」，确认场景并选择示例 1 / 2，能够查看两轮预设反馈与词汇变化。相册入口可预览真实图片，已完成的实时后端将在 M4、M5 接入客户端。
 
 ### 模型代理及词库
 
@@ -75,10 +76,27 @@ cd model-proxy
 python3 -m venv .venv
 .venv/bin/python -m pip install -r requirements.txt
 .venv/bin/python -m app.vocabulary
-.venv/bin/python -m uvicorn app.main:app --host 127.0.0.1 --port 8000
+.venv/bin/python -m uvicorn app.main:app --host 127.0.0.1 --port 8000 --limit-concurrency 8
 ```
 
-`/health` 可用于本机代理连通性验证；M2 已定义任务及评价数据契约，真实 `/v1/scenes`、`/v1/assessments` 将在 M3 实现。开启另一终端，在 `model-proxy` 目录运行 `.venv/bin/python -m unittest discover -s tests -v` 验证契约和词库。运行 `.venv/bin/python -m scripts.probe_model` 进行指定模型的文本、图像、真实词库候选任务生成及结构化反馈探测。
+每次更新词库导入逻辑后运行 `app.vocabulary` 重建本地 SQLite 索引；当前为索引 v2。服务只绑定本机环回地址，模型远程请求使用上一节的直连配置。
+
+| 接口 | 输入和输出 |
+| --- | --- |
+| `GET /health` | 检查本机代理及模型配置状态 |
+| `POST /v1/scenes` | multipart 图片（JPEG/PNG，2 MB 内）、`level`、`sessionId`、`requestId`；返回从真实词库生成的 `SceneTask` |
+| `POST /v1/assessments` | JSON 固定 `task`、`sessionId`、`requestId`、`round`、`transcript`；返回 `Assessment` |
+
+使用同一个会话 ID 和完整原始 `SceneTask` 提交两轮回答。后端校验任务与会话的绑定、词库版本和原文证据。可在本机浏览器打开 `/docs` 查看 FastAPI 接口定义。
+
+开启另一终端，在 `model-proxy` 目录执行：
+
+```sh
+.venv/bin/python -m unittest discover -s tests -v
+.venv/bin/python -m scripts.verify_m3 --base-url http://127.0.0.1:8000 --output /tmp/sightspeak-m3-results.json
+```
+
+前者为无真实模型费用的回归测试；后者会调用已配置的同济模型，用有明确来源的公园、学习桌和餐食图片和自编回答验证实际两轮接口。也可使用 `--case park-cet6` 单独运行一个案例。
 
 ### 模拟器测试
 

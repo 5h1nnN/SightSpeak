@@ -1,0 +1,39 @@
+{
+  "selectedWord": "cet:meadow",
+  "syntheticTranscript": "People are walking in the park. A meadow is flying in the sky. Path...",
+  "verifiedStatus": "misused",
+  "evidence": "A meadow is flying in the sky.",
+  "seconds": 9.38,
+  "allWordStatuses": [
+    {
+      "wordId": "cet:meadow",
+      "status": "misused",
+      "evidence": "A meadow is flying in the sky.",
+      "hint": "meadow 指地面上开阔的草地、牧场，是静态的地面景物，不能说它在天空中飞；可说 a wide grassy meadow covers most of the scene。"
+    },
+    {
+      "wordId": "cet:path",
+      "status": "uncertain",
+      "evidence": "Path...",
+      "hint": "path 出现了但只是孤立的词，语境不明；请把它放进完整句子，说明铺装小路蜿蜒穿过草地，如 Paved paths wind across the meadow。"
+    },
+    {
+      "wordId": "cet:pedestrian",
+      "status": "equivalent",
+      "evidence": "People are walking in the park.",
+      "hint": "\"People are walking\" 意思接近，但请改用目标词 pedestrians，如 Pedestrians are walking along the paths。"
+    },
+    {
+      "wordId": "cet:stroll",
+      "status": "missing",
+      "evidence": null,
+      "hint": "你只说了 walking，属于更宽泛的说法，没有表达\"漫步、闲逛\"的悠闲含义；可用 take a stroll / strolling along the paths。"
+    },
+    {
+      "wordId": "cet:horizon",
+      "status": "missing",
+      "evidence": null,
+      "hint": "完全没有提到远处的地平线或山；可说 Low hills stand on the horizon under a pale sky。"
+    }
+  ]
+}

@@ -1,0 +1,855 @@
+[
+  {
+    "case": "park-cet6",
+    "level": "CET6",
+    "sourceVersion": "ecdict-wordtyper-2.0.0-b5790ca",
+    "sceneRequestId": "fd5deecc-fc90-4e50-b656-24605e4608c9",
+    "sceneSeconds": 9.57,
+    "goalReferences": {
+      "g1": "A wide grassy field with green and dry brown grass fills most of the view.",
+      "g2": "Paved walking paths run across the field and people walk along them.",
+      "g3": "Faint hills or mountains appear along the distant horizon under a pale sky."
+    },
+    "selectedWords": [
+      {
+        "id": "cet:landscape",
+        "lemma": "landscape",
+        "levels": [
+          "CET6"
+        ],
+        "meaningZh": "风景"
+      },
+      {
+        "id": "cet:meadow",
+        "lemma": "meadow",
+        "levels": [
+          "CET4",
+          "CET6"
+        ],
+        "meaningZh": "草地"
+      },
+      {
+        "id": "cet:path",
+        "lemma": "path",
+        "levels": [
+          "CET4",
+          "CET6"
+        ],
+        "meaningZh": "路径, 小路"
+      },
+      {
+        "id": "cet:pedestrian",
+        "lemma": "pedestrian",
+        "levels": [
+          "CET6"
+        ],
+        "meaningZh": "行人, 步行者"
+      },
+      {
+        "id": "cet:horizon",
+        "lemma": "horizon",
+        "levels": [
+          "CET4",
+          "CET6"
+        ],
+        "meaningZh": "地平线"
+      }
+    ],
+    "rounds": [
+      {
+        "round": 1,
+        "requestId": "18bdc462-0612-4c99-86ac-5827f0faa684",
+        "seconds": 16.07,
+        "goalCoverage": 1,
+        "correctWordCount": 1,
+        "goals": [
+          {
+            "goalId": "g1",
+            "status": "missing",
+            "evidence": null,
+            "hint": "描述占据画面大部分的草地，例如提到 grassy field 或 green and dry brown grass。"
+          },
+          {
+            "goalId": "g2",
+            "status": "covered",
+            "evidence": "People are walking along a path.",
+            "hint": null
+          },
+          {
+            "goalId": "g3",
+            "status": "missing",
+            "evidence": null,
+            "hint": "提到远处地平线上的景物，例如 faint hills or mountains along the horizon。"
+          }
+        ],
+        "words": [
+          {
+            "wordId": "cet:landscape",
+            "status": "missing",
+            "evidence": null,
+            "hint": "用 landscape 描述整体风景，如 a beautiful landscape。"
+          },
+          {
+            "wordId": "cet:meadow",
+            "status": "missing",
+            "evidence": null,
+            "hint": "用 meadow 或 grassy field 来描述大片草地。"
+          },
+          {
+            "wordId": "cet:path",
+            "status": "used",
+            "evidence": "People are walking along a path.",
+            "hint": null
+          },
+          {
+            "wordId": "cet:pedestrian",
+            "status": "equivalent",
+            "evidence": "People are walking along a path.",
+            "hint": "下次直接用 pedestrians 表示'行人'，如 Pedestrians are walking along the path。"
+          },
+          {
+            "wordId": "cet:horizon",
+            "status": "missing",
+            "evidence": null,
+            "hint": "用 horizon 描述地平线，如 faint hills along the horizon。"
+          }
+        ],
+        "suggestions": [
+          {
+            "original": "People are walking along a path.",
+            "revision": "Pedestrians are walking along a paved path.",
+            "explanation": "用目标词 pedestrians 替换 people，更准确地表达'行人'；paved 补充小路的材质，使描述更具体。"
+          }
+        ],
+        "retryPrompt": "Try again: describe the grassy field, the paved paths and the pedestrians using them, and mention what you can see near the horizon, such as faint hills."
+      },
+      {
+        "round": 2,
+        "requestId": "efb90fa9-af05-4eb5-958c-974b75ee45fe",
+        "seconds": 5.13,
+        "goalCoverage": 3,
+        "correctWordCount": 4,
+        "goals": [
+          {
+            "goalId": "g1",
+            "status": "covered",
+            "evidence": "The vegetation is mostly green and dry brown grass across a wide meadow.",
+            "hint": null
+          },
+          {
+            "goalId": "g2",
+            "status": "covered",
+            "evidence": "Several pedestrians are strolling along the paved, winding path.",
+            "hint": null
+          },
+          {
+            "goalId": "g3",
+            "status": "covered",
+            "evidence": "Low hills and a tree stand near the hazy horizon",
+            "hint": null
+          }
+        ],
+        "words": [
+          {
+            "wordId": "cet:landscape",
+            "status": "missing",
+            "evidence": null,
+            "hint": "你描述了草地、小路和远山，但没有用 landscape 概括整体风景，例如 \"The whole landscape looks calm and open.\" 下一轮请用 landscape 或 scenery 总述画面。"
+          },
+          {
+            "wordId": "cet:meadow",
+            "status": "used",
+            "evidence": "a wide meadow",
+            "hint": null
+          },
+          {
+            "wordId": "cet:path",
+            "status": "used",
+            "evidence": "the paved, winding path",
+            "hint": null
+          },
+          {
+            "wordId": "cet:pedestrian",
+            "status": "used",
+            "evidence": "Several pedestrians",
+            "hint": null
+          },
+          {
+            "wordId": "cet:horizon",
+            "status": "used",
+            "evidence": "near the hazy horizon",
+            "hint": null
+          }
+        ],
+        "suggestions": [
+          {
+            "original": "The vegetation is mostly green and dry brown grass across a wide meadow.",
+            "revision": "The wide meadow is covered mostly with green and dry brown grass.",
+            "explanation": "原句主语 vegetation 与后面 grass 重复，且 across a wide meadow 位置生硬；改成 meadow 作主语更自然。"
+          },
+          {
+            "original": "Low hills and a tree stand near the hazy horizon",
+            "revision": "Low hills rise along the hazy horizon, with a single tree on the right.",
+            "explanation": "山丘一般用 rise / line 而不是 stand，along the horizon 是更地道的搭配。"
+          }
+        ],
+        "retryPrompt": "Try again and add a word that sums up the whole scene, such as \"landscape\" or \"scenery\", then say what covers most of the view, how the paved paths run through it, and what faint shapes line the horizon."
+      }
+    ],
+    "candidateIds": [
+      "cet:landscape",
+      "cet:pedestrian",
+      "cet:bench",
+      "cet:horizon",
+      "cet:kite",
+      "cet:lawn",
+      "cet:meadow",
+      "cet:outdoor",
+      "cet:path",
+      "cet:trail",
+      "cet:scatter",
+      "cet:slope",
+      "cet:portable",
+      "cet:picnic",
+      "cet:toilet",
+      "cet:space",
+      "cet:pavement"
+    ]
+  },
+  {
+    "case": "park-cet4",
+    "level": "CET4",
+    "sourceVersion": "ecdict-wordtyper-2.0.0-b5790ca",
+    "sceneRequestId": "5e004fd9-1cbd-49d4-b150-1671dedab8b9",
+    "sceneSeconds": 10.75,
+    "goalReferences": {
+      "g1": "A wide grassy field covers most of the scene.",
+      "g2": "A group of people walks along a path with dogs on leads.",
+      "g3": "Low hills form a faint line on the horizon."
+    },
+    "selectedWords": [
+      {
+        "id": "cet:meadow",
+        "lemma": "meadow",
+        "levels": [
+          "CET4",
+          "CET6"
+        ],
+        "meaningZh": "草地"
+      },
+      {
+        "id": "cet:path",
+        "lemma": "path",
+        "levels": [
+          "CET4",
+          "CET6"
+        ],
+        "meaningZh": "小路"
+      },
+      {
+        "id": "cet:pavement",
+        "lemma": "pavement",
+        "levels": [
+          "CET4",
+          "CET6"
+        ],
+        "meaningZh": "铺面路"
+      },
+      {
+        "id": "cet:bench",
+        "lemma": "bench",
+        "levels": [
+          "CET4",
+          "CET6"
+        ],
+        "meaningZh": "长椅子"
+      },
+      {
+        "id": "cet:horizon",
+        "lemma": "horizon",
+        "levels": [
+          "CET4",
+          "CET6"
+        ],
+        "meaningZh": "地平线"
+      }
+    ],
+    "rounds": [
+      {
+        "round": 1,
+        "requestId": "2133550f-054c-402b-9a7e-8e7e60021e13",
+        "seconds": 5.53,
+        "goalCoverage": 1,
+        "correctWordCount": 1,
+        "goals": [
+          {
+            "goalId": "g1",
+            "status": "missing",
+            "evidence": null,
+            "hint": "要说明覆盖场景大部分的是宽阔的草地，可说 A wide grassy meadow / field covers most of the park。"
+          },
+          {
+            "goalId": "g2",
+            "status": "covered",
+            "evidence": "People are walking along a path.",
+            "hint": null
+          },
+          {
+            "goalId": "g3",
+            "status": "missing",
+            "evidence": null,
+            "hint": "要说出远处天地相接处有低矮的山，可说 Low hills form a faint line on the horizon。"
+          }
+        ],
+        "words": [
+          {
+            "wordId": "cet:meadow",
+            "status": "missing",
+            "evidence": null,
+            "hint": "用 meadow 表示大块草地，如 a wide grassy meadow stretches across the park。"
+          },
+          {
+            "wordId": "cet:path",
+            "status": "used",
+            "evidence": "People are walking along a path.",
+            "hint": null
+          },
+          {
+            "wordId": "cet:pavement",
+            "status": "missing",
+            "evidence": null,
+            "hint": "pavement 指铺好路面的人行道，如 Smooth pavement leads walkers through the grass。"
+          },
+          {
+            "wordId": "cet:bench",
+            "status": "missing",
+            "evidence": null,
+            "hint": "用 bench 指长椅，如 A wooden bench stands beside the picnic table。"
+          },
+          {
+            "wordId": "cet:horizon",
+            "status": "missing",
+            "evidence": null,
+            "hint": "用 horizon 表示地平线，如 Faint hills sit on the horizon under a pale sky。"
+          }
+        ],
+        "suggestions": [
+          {
+            "original": "People are walking along a path.",
+            "revision": "People are walking along a path with their dogs on leads.",
+            "explanation": "补上“牵着狗”这一关键信息，句子更完整地描述画面中的人物活动。"
+          }
+        ],
+        "retryPrompt": "Describe the wide grassy meadow that covers most of the park, the people walking along the path with their dogs on leads, and the low hills you can see on the horizon."
+      },
+      {
+        "round": 2,
+        "requestId": "fb8832ae-8e94-4b56-8112-af1878fa1579",
+        "seconds": 6.26,
+        "goalCoverage": 3,
+        "correctWordCount": 4,
+        "goals": [
+          {
+            "goalId": "g1",
+            "status": "covered",
+            "evidence": "a wide meadow of green and brown grass",
+            "hint": null
+          },
+          {
+            "goalId": "g2",
+            "status": "covered",
+            "evidence": "Several people and their dogs are walking along a winding path",
+            "hint": null
+          },
+          {
+            "goalId": "g3",
+            "status": "covered",
+            "evidence": "Low hills stretch across the hazy horizon",
+            "hint": null
+          }
+        ],
+        "words": [
+          {
+            "wordId": "cet:meadow",
+            "status": "used",
+            "evidence": "a wide meadow of green and brown grass",
+            "hint": null
+          },
+          {
+            "wordId": "cet:path",
+            "status": "used",
+            "evidence": "a winding path",
+            "hint": null
+          },
+          {
+            "wordId": "cet:pavement",
+            "status": "missing",
+            "evidence": null,
+            "hint": "你只说了 winding path，没有体现\"铺砌的路面\"。请改用 pavement 或 paved path 来描述前景那条硬铺的步行道。"
+          },
+          {
+            "wordId": "cet:bench",
+            "status": "used",
+            "evidence": "A picnic table with benches",
+            "hint": null
+          },
+          {
+            "wordId": "cet:horizon",
+            "status": "used",
+            "evidence": "the hazy horizon",
+            "hint": null
+          }
+        ],
+        "suggestions": [
+          {
+            "original": "Several people and their dogs are walking along a winding path",
+            "revision": "A group of people are walking their dogs along a winding path",
+            "explanation": "英语中更常说 walk one's dogs（遛狗），这样能清楚表达\"人牵着狗在走\"，避免字面上像\"人和狗都在走路\"。"
+          }
+        ],
+        "retryPrompt": "Say it again and add the paved surface: mention the pavement that runs across the foreground, and keep describing the meadow, the walkers with their dogs on leads, and the low hills on the horizon."
+      }
+    ],
+    "candidateIds": [
+      "cet:bench",
+      "cet:horizon",
+      "cet:kite",
+      "cet:lawn",
+      "cet:meadow",
+      "cet:path",
+      "cet:rock",
+      "cet:trail",
+      "cet:slope",
+      "cet:picnic",
+      "cet:space",
+      "cet:pavement"
+    ]
+  },
+  {
+    "case": "study-cet4",
+    "level": "CET4",
+    "sourceVersion": "ecdict-wordtyper-2.0.0-b5790ca",
+    "sceneRequestId": "fd3b0041-64c5-4cf3-a57d-3b1f61d726ba",
+    "sceneSeconds": 8.46,
+    "goalReferences": {
+      "g1": "An open laptop sits on the desk.",
+      "g2": "A desk lamp with a long adjustable arm stands beside the laptop.",
+      "g3": "A stack of books and loose papers lies on the desk."
+    },
+    "selectedWords": [
+      {
+        "id": "cet:lamp",
+        "lemma": "lamp",
+        "levels": [
+          "CET4",
+          "CET6"
+        ],
+        "meaningZh": "灯"
+      },
+      {
+        "id": "cet:wooden",
+        "lemma": "wooden",
+        "levels": [
+          "CET4",
+          "CET6"
+        ],
+        "meaningZh": "木制的"
+      },
+      {
+        "id": "cet:stack",
+        "lemma": "stack",
+        "levels": [
+          "CET4",
+          "CET6"
+        ],
+        "meaningZh": "堆"
+      },
+      {
+        "id": "cet:file",
+        "lemma": "file",
+        "levels": [
+          "CET4"
+        ],
+        "meaningZh": "文件"
+      },
+      {
+        "id": "cet:document",
+        "lemma": "document",
+        "levels": [
+          "CET4",
+          "CET6"
+        ],
+        "meaningZh": "文件"
+      }
+    ],
+    "rounds": [
+      {
+        "round": 1,
+        "requestId": "20cba0da-0053-45a9-9149-20e16b9ad8f7",
+        "seconds": 10.58,
+        "goalCoverage": 1,
+        "correctWordCount": 1,
+        "goals": [
+          {
+            "goalId": "g1",
+            "status": "covered",
+            "evidence": "There is a computer on a wooden table.",
+            "hint": null
+          },
+          {
+            "goalId": "g2",
+            "status": "missing",
+            "evidence": null,
+            "hint": "图中笔记本电脑左边有一盏黑色台灯，灯杆细长可调节，请说明它的位置，例如 \"a desk lamp with a long arm stands beside the laptop\"。"
+          },
+          {
+            "goalId": "g3",
+            "status": "missing",
+            "evidence": null,
+            "hint": "请描述桌子右侧堆着的东西：一摞书和散放的纸张，例如 \"a stack of books and some loose papers\"。"
+          }
+        ],
+        "words": [
+          {
+            "wordId": "cet:lamp",
+            "status": "missing",
+            "evidence": null,
+            "hint": "用 lamp 描述那盏台灯：\"a black desk lamp with a long arm\"，注意 lamp 指灯本身。"
+          },
+          {
+            "wordId": "cet:wooden",
+            "status": "used",
+            "evidence": "wooden",
+            "hint": null
+          },
+          {
+            "wordId": "cet:stack",
+            "status": "missing",
+            "evidence": null,
+            "hint": "用 stack 表示\"一堆、一摞\"：\"a stack of books\"，也可用动词形式 stacked。"
+          },
+          {
+            "wordId": "cet:file",
+            "status": "missing",
+            "evidence": null,
+            "hint": "最右边有白色立式文件架，用 file 说 \"a white file holder\"。"
+          },
+          {
+            "wordId": "cet:document",
+            "status": "missing",
+            "evidence": null,
+            "hint": "用 document(s) 指散放的书面文件：\"several documents lie beside the books\"。"
+          }
+        ],
+        "suggestions": [
+          {
+            "original": "There is a computer on a wooden table.",
+            "revision": "There is a laptop on a wooden desk.",
+            "explanation": "办公场景中的家具有书桌更准确，用 desk 比 table 更贴切；设备是笔记本电脑，说 laptop 比 computer 更具体。"
+          }
+        ],
+        "retryPrompt": "Try again and be more specific: say the laptop is on a wooden desk, add the black desk lamp with its long arm beside it, and describe the stack of books and loose papers on the right, plus the white file holder."
+      },
+      {
+        "round": 2,
+        "requestId": "f425bd35-31d2-4856-823f-8b9a7fc91b0b",
+        "seconds": 9.63,
+        "goalCoverage": 3,
+        "correctWordCount": 5,
+        "goals": [
+          {
+            "goalId": "g1",
+            "status": "covered",
+            "evidence": "An open portable computer is on a light wooden desk",
+            "hint": null
+          },
+          {
+            "goalId": "g2",
+            "status": "covered",
+            "evidence": "A black desk lamp with a long thin arm stands to the left of the laptop",
+            "hint": null
+          },
+          {
+            "goalId": "g3",
+            "status": "covered",
+            "evidence": "To the right are stacks of books, several volumes, loose documents",
+            "hint": null
+          }
+        ],
+        "words": [
+          {
+            "wordId": "cet:lamp",
+            "status": "used",
+            "evidence": "A black desk lamp with a long thin arm",
+            "hint": null
+          },
+          {
+            "wordId": "cet:wooden",
+            "status": "used",
+            "evidence": "a light wooden desk",
+            "hint": null
+          },
+          {
+            "wordId": "cet:stack",
+            "status": "used",
+            "evidence": "stacks of books",
+            "hint": null
+          },
+          {
+            "wordId": "cet:file",
+            "status": "used",
+            "evidence": "files in a holder",
+            "hint": null
+          },
+          {
+            "wordId": "cet:document",
+            "status": "used",
+            "evidence": "loose documents",
+            "hint": null
+          }
+        ],
+        "suggestions": [
+          {
+            "original": "An open portable computer is on a light wooden desk",
+            "revision": "An open laptop sits on a light wooden desk",
+            "explanation": "描述图片时 laptop 比 portable computer 更常用自然；用 sits 表达“摆放着”比 is on 更生动。"
+          },
+          {
+            "original": "stacks of books, several volumes, loose documents",
+            "revision": "stacks of books, loose documents",
+            "explanation": "volumes 也是“书、卷册”的意思，与 books 语义重复，删去后句子更简洁。"
+          }
+        ],
+        "retryPrompt": "Describe the workspace again in one short paragraph: mention the open laptop, the desk lamp with its long arm, and the stack of books and loose documents on the right, then add the plain white wall behind the desk."
+      }
+    ],
+    "candidateIds": [
+      "cet:base",
+      "cet:cord",
+      "cet:file",
+      "cet:keyboard",
+      "cet:lamp",
+      "cet:screen",
+      "cet:stack",
+      "cet:wooden",
+      "cet:document",
+      "cet:device",
+      "cet:volume"
+    ]
+  },
+  {
+    "case": "food-cet6",
+    "level": "CET6",
+    "sourceVersion": "ecdict-wordtyper-2.0.0-b5790ca",
+    "sceneRequestId": "8db7cad5-bfdf-4563-a212-467cba4a5ae1",
+    "sceneSeconds": 11.96,
+    "goalReferences": {
+      "g1": "Two rounded mounds of white cooked rice sit on a white plate in the foreground.",
+      "g2": "A cooked dish mixed with red and green pieces and thin onion slices sits behind the rice.",
+      "g3": "A person in a red patterned shirt sits at the table with hands resting near a plate."
+    },
+    "selectedWords": [
+      {
+        "id": "cet:grain",
+        "lemma": "grain",
+        "levels": [
+          "CET4",
+          "CET6"
+        ],
+        "meaningZh": "谷类"
+      },
+      {
+        "id": "cet:onion",
+        "lemma": "onion",
+        "levels": [
+          "CET4",
+          "CET6"
+        ],
+        "meaningZh": "洋葱"
+      },
+      {
+        "id": "cet:slice",
+        "lemma": "slice",
+        "levels": [
+          "CET4",
+          "CET6"
+        ],
+        "meaningZh": "薄的切片"
+      },
+      {
+        "id": "cet:mixture",
+        "lemma": "mixture",
+        "levels": [
+          "CET4",
+          "CET6"
+        ],
+        "meaningZh": "混合物"
+      },
+      {
+        "id": "cet:portion",
+        "lemma": "portion",
+        "levels": [
+          "CET4",
+          "CET6"
+        ],
+        "meaningZh": "一份"
+      }
+    ],
+    "rounds": [
+      {
+        "round": 1,
+        "requestId": "25a0d474-3bdb-45fc-aa66-20dedfc08b94",
+        "seconds": 7.28,
+        "goalCoverage": 1,
+        "correctWordCount": 0,
+        "goals": [
+          {
+            "goalId": "g1",
+            "status": "covered",
+            "evidence": "There is rice on a plate.",
+            "hint": null
+          },
+          {
+            "goalId": "g2",
+            "status": "missing",
+            "evidence": null,
+            "hint": "请说明米饭后面那道菜：它是炒/拌的熟食，里面有红色和绿色的碎块以及薄薄的洋葱片。"
+          },
+          {
+            "goalId": "g3",
+            "status": "missing",
+            "evidence": null,
+            "hint": "请描述坐在桌边的人：他/她穿着红色带花纹的衬衫，手放在盘子附近。"
+          }
+        ],
+        "words": [
+          {
+            "wordId": "cet:grain",
+            "status": "missing",
+            "evidence": null,
+            "hint": "用 grain 表示“谷粒/谷物”，如 a grain of rice 或 many grains of cooked rice，用来描述饭粒。"
+          },
+          {
+            "wordId": "cet:onion",
+            "status": "missing",
+            "evidence": null,
+            "hint": "提到后面那道菜里的配料时，用 onion/onions，如 thin slices of onion。"
+          },
+          {
+            "wordId": "cet:slice",
+            "status": "missing",
+            "evidence": null,
+            "hint": "用 slice 表示“薄片”，如 a thin slice of onion / onion slices。"
+          },
+          {
+            "wordId": "cet:mixture",
+            "status": "missing",
+            "evidence": null,
+            "hint": "用 mixture 概括那道菜，如 a mixture of red and green pieces with onion。"
+          },
+          {
+            "wordId": "cet:portion",
+            "status": "missing",
+            "evidence": null,
+            "hint": "用 portion 表示“一份”，如 a portion of rice on each plate。"
+          }
+        ],
+        "suggestions": [
+          {
+            "original": "There is rice on a plate.",
+            "revision": "There are two rounded mounds of rice on a white plate in the foreground.",
+            "explanation": "rice 不可数，但可用 two mounds of rice 具体说明分量；补上 in the foreground 能点明这是最靠近镜头的盘子，描述更贴合画面。"
+          }
+        ],
+        "retryPrompt": "Say what food is on the plate nearest the camera, then describe the mixed dish behind it (red and green pieces with thin onion slices), and finish with the person in the red patterned shirt sitting at the table. Try to use grain, portion, slice, mixture and onion."
+      },
+      {
+        "round": 2,
+        "requestId": "dd6a3d0e-a2d5-407e-9b22-aa578f13df6f",
+        "seconds": 7.87,
+        "goalCoverage": 3,
+        "correctWordCount": 5,
+        "goals": [
+          {
+            "goalId": "g1",
+            "status": "covered",
+            "evidence": "Two portions of white rice with visible grains sit on a white plate.",
+            "hint": null
+          },
+          {
+            "goalId": "g2",
+            "status": "covered",
+            "evidence": "A mixture of meat, sliced onions, red tomato pieces and green pepper is in a reddish sauce between the portions.",
+            "hint": null
+          },
+          {
+            "goalId": "g3",
+            "status": "covered",
+            "evidence": "a person in a red patterned shirt sits behind the table with a hand near it.",
+            "hint": null
+          }
+        ],
+        "words": [
+          {
+            "wordId": "cet:grain",
+            "status": "used",
+            "evidence": "visible grains",
+            "hint": null
+          },
+          {
+            "wordId": "cet:onion",
+            "status": "used",
+            "evidence": "sliced onions",
+            "hint": null
+          },
+          {
+            "wordId": "cet:slice",
+            "status": "used",
+            "evidence": "sliced onions",
+            "hint": null
+          },
+          {
+            "wordId": "cet:mixture",
+            "status": "used",
+            "evidence": "A mixture of meat",
+            "hint": null
+          },
+          {
+            "wordId": "cet:portion",
+            "status": "used",
+            "evidence": "Two portions of white rice",
+            "hint": null
+          }
+        ],
+        "suggestions": [
+          {
+            "original": "sits behind the table with a hand near it",
+            "revision": "sits at the table with a hand resting near a plate",
+            "explanation": "表示\"坐在桌边\"应用 sit at the table；behind the table 会让人以为人在桌子后面。另外 with a hand resting near a plate 比 with a hand near it 更具体自然。"
+          },
+          {
+            "original": "A mixture of meat, sliced onions, red tomato pieces and green pepper is in a reddish sauce between the portions",
+            "revision": "Behind the rice, there is a mixture of meat, sliced onions, red tomato pieces and green pepper in a reddish sauce",
+            "explanation": "把位置信息提前（Behind the rice）能让听者先建立空间关系；between the portions 与画面中\"米饭后面\"的位置不符，容易引起误解。"
+          }
+        ],
+        "retryPrompt": "Describe the meal again: say that the mixed dish sits behind the rice, that the person is seated at the table with a hand near a plate, and keep using portions, grains, mixture, sliced and onions."
+      }
+    ],
+    "candidateIds": [
+      "cet:bone",
+      "cet:grain",
+      "cet:onion",
+      "cet:pepper",
+      "cet:portion",
+      "cet:sauce",
+      "cet:tomato",
+      "cet:utensil",
+      "cet:bowl",
+      "cet:ingredient",
+      "cet:mixture",
+      "cet:tray",
+      "cet:slice"
+    ]
+  }
+]
