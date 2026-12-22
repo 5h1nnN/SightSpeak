@@ -197,6 +197,21 @@ class APITests(unittest.TestCase):
             self.set_model([invalid, invalid])
             self.assert_error(self.assess(task), 502, "INVALID_MODEL_OUTPUT")
 
+    def test_inflected_word_and_uncertain_target_are_valid(self):
+        task = self.scene().json()
+        transcript = "Pedestrians walk along a path. The meadow..."
+        feedback = deepcopy(FEEDBACK)
+        feedback["goalResults"][0].update(evidence="Pedestrians walk along a path.")
+        feedback["goalResults"][2].update(status="missing", evidence=None)
+        feedback["vocabularyResults"][0].update(status="used", evidence="Pedestrians", hint=None)
+        feedback["vocabularyResults"][2].update(status="uncertain", evidence="The meadow...", hint="请补充完整的描述。")
+        feedback["vocabularyResults"][3].update(status="missing", evidence=None)
+        feedback["suggestions"] = []
+        self.set_model([feedback])
+        response = self.assess(task, transcript=transcript)
+        self.assertEqual(response.status_code, 200, response.text)
+        self.assertEqual(response.json()["vocabularyResults"][2]["status"], "uncertain")
+
     def test_image_body_and_model_errors(self):
         self.set_model([])
         self.assert_error(self.scene(data=b"not an image"), 422, "INVALID_IMAGE")

@@ -71,9 +71,14 @@ async def validated_completion(model: Model, messages: list[dict], validate: Cal
         except (ValueError, TypeError, KeyError, IndexError) as exc:
             if isinstance(exc, ValidationError):
                 # Field locations, not raw model/user content, guide correction.
-                reason = "; ".join(".".join(map(str, issue["loc"])) + ": " + issue["type"] for issue in exc.errors(include_input=False)[:5])
+                issues = exc.errors(include_input=False)[:5]
+                reason = "; ".join(".".join(map(str, issue["loc"])) + ": " + issue["type"] for issue in issues)
+                diagnostic = ", ".join(issue["type"] for issue in issues)
             else:
                 reason = str(exc)[:200]
-            log.info("Model contract rejected: stage=%s attempt=%s", stage, attempt + 1)
+                diagnostic = reason if isinstance(exc, ValueError) else type(exc).__name__
+            # Validation errors contain field locations or our own invariant
+            # descriptions; do not log raw completions or learner input.
+            log.info("Model contract rejected: stage=%s attempt=%s reason=%s", stage, attempt + 1, diagnostic)
             correction = "Previous output failed validation: " + reason + ". Return a fresh complete JSON object matching the original contract."
     raise ServiceError(ErrorCode.INVALID_MODEL_OUTPUT)
