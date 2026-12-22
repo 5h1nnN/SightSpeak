@@ -13,7 +13,7 @@ struct HomeView: View {
                         .frame(width: 48, height: 48)
                         .background(Color.forest, in: RoundedRectangle(cornerRadius: 15))
                     VStack(alignment: .leading, spacing: 3) {
-                        Text("目之所言").font(.system(size: 24, weight: .bold, design: .serif))
+                        Text("目之所言").font(.system(.title2, design: .serif).weight(.bold))
                         Text("SightSpeak").font(.caption.weight(.medium)).tracking(1.5).foregroundStyle(Color.muted)
                     }
                 }
@@ -26,7 +26,7 @@ struct HomeView: View {
                 }
                 VStack(alignment: .leading, spacing: 12) {
                     Text("我的练习难度").font(.headline)
-                    HStack(spacing: 12) {
+                    AdaptiveRow {
                         ForEach(CETLevel.allCases) { level in
                             Button {
                                 model.level = level
@@ -41,6 +41,7 @@ struct HomeView: View {
                                     Text(level == .cet4 ? "基础表达" : "进阶词汇")
                                         .font(.subheadline)
                                 }
+                                .frame(maxWidth: .infinity, alignment: .leading)
                                 .padding(16)
                                 .foregroundStyle(model.level == level ? Color.paper : Color.ink)
                                 .background(model.level == level ? Color.forest : Color.paper, in: RoundedRectangle(cornerRadius: 18))
@@ -59,6 +60,7 @@ struct HomeView: View {
                         StateBadge(label: "公园", color: .forest)
                     }
                     SceneImage(data: model.sampleImage, height: 148)
+                        .equatable()
                     Text("A walk in the park")
                         .font(.system(.title2, design: .serif).weight(.semibold))
                     Text("沿小路行走的人、草地和远山。")

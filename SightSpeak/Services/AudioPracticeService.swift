@@ -13,11 +13,13 @@ final class AudioPracticeService: NSObject, ObservableObject {
     @Published private(set) var isRecording = false
     @Published private(set) var isPreparingRecording = false
     @Published private(set) var isPlaying = false
+    @Published private(set) var isPreparingPlayback = false
     @Published private(set) var isImporting = false
     @Published private(set) var elapsed: TimeInterval = 0
     @Published private(set) var audioURL: URL?
     @Published private(set) var isTranscribing = false
     @Published var message: String?
+    @Published private(set) var permissionDenied = false
 
     private var recorder: AVAudioRecorder?
     private var player: AVAudioPlayer?
@@ -29,6 +31,9 @@ final class AudioPracticeService: NSObject, ObservableObject {
     private var recognitionID = UUID()
     private var recordingRequestID = UUID()
     private var importID = UUID()
+    private var playbackRequestID = UUID()
+    private var sessionMayBeActive = false
+    private static let sessionQueue = DispatchQueue(label: "SightSpeak.audio-session")
     private var interruptionObserver: NSObjectProtocol?
 
     override init() {
@@ -45,7 +50,7 @@ final class AudioPracticeService: NSObject, ObservableObject {
         if let interruptionObserver { NotificationCenter.default.removeObserver(interruptionObserver) }
     }
 
-    var isBusy: Bool { isRecording || isPreparingRecording || isImporting || isTranscribing }
+    var isBusy: Bool { isRecording || isPreparingRecording || isPreparingPlayback || isImporting || isTranscribing }
 
     @discardableResult
     func startRecording(limit: Int) async -> Bool {
@@ -53,23 +58,31 @@ final class AudioPracticeService: NSObject, ObservableObject {
         let requestID = UUID()
         recordingRequestID = requestID
         isPreparingRecording = true
+        permissionDenied = false
         let allowed = await AVAudioApplication.requestRecordPermission()
         guard recordingRequestID == requestID, !Task.isCancelled else {
             if recordingRequestID == requestID { isPreparingRecording = false }
             return false
         }
-        isPreparingRecording = false
         guard allowed else {
-            message = "麦克风不可用。你可以导入音频或手动输入英文回答。"
+            isPreparingRecording = false
+            permissionDenied = true
+            message = "麦克风权限未开启。可以在设置中开启、导入音频或手动输入英文回答。"
             return false
         }
 
         stopPlayback()
         let url = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString + ".m4a")
         do {
-            let session = AVAudioSession.sharedInstance()
-            try session.setCategory(.playAndRecord, mode: .default, options: [.defaultToSpeaker])
-            try session.setActive(true)
+            try await activateSession(category: .playAndRecord, options: [.defaultToSpeaker])
+            guard recordingRequestID == requestID, !Task.isCancelled else {
+                if recordingRequestID == requestID {
+                    isPreparingRecording = false
+                    deactivateSession()
+                }
+                return false
+            }
+            isPreparingRecording = false
             let newRecorder = try AVAudioRecorder(url: url, settings: [
                 AVFormatIDKey: kAudioFormatMPEG4AAC,
                 AVSampleRateKey: 44_100,
@@ -90,6 +103,8 @@ final class AudioPracticeService: NSObject, ObservableObject {
             return true
         } catch {
             try? FileManager.default.removeItem(at: url)
+            guard recordingRequestID == requestID else { return false }
+            isPreparingRecording = false
             deactivateSession()
             message = "无法开始录音：\(error.localizedDescription)"
             return false
@@ -122,6 +137,7 @@ final class AudioPracticeService: NSObject, ObservableObject {
         let id = UUID()
         importID = id
         isImporting = true
+        permissionDenied = false
         message = nil
         let destination = FileManager.default.temporaryDirectory
             .appendingPathComponent(UUID().uuidString)
@@ -153,17 +169,23 @@ final class AudioPracticeService: NSObject, ObservableObject {
         }
     }
 
-    func togglePlayback() {
+    func togglePlayback() async {
         if isPlaying {
             stopPlayback()
             return
         }
         guard !isBusy, let audioURL else { return }
+        let id = UUID()
+        playbackRequestID = id
+        isPreparingPlayback = true
         do {
-            let session = AVAudioSession.sharedInstance()
-            try session.setCategory(.playback)
-            try session.setActive(true)
+            try await activateSession(category: .playback)
+            guard playbackRequestID == id, !Task.isCancelled else {
+                if playbackRequestID == id { stopPlayback() }
+                return
+            }
             player = try AVAudioPlayer(contentsOf: audioURL)
+            isPreparingPlayback = false
             isPlaying = player?.play() ?? false
             if isPlaying {
                 startTimer()
@@ -172,16 +194,19 @@ final class AudioPracticeService: NSObject, ObservableObject {
                 message = "无法播放该音频。"
             }
         } catch {
+            guard playbackRequestID == id else { return }
             stopPlayback()
             message = "无法播放音频：\(error.localizedDescription)"
         }
     }
 
     func stopPlayback() {
-        guard player != nil || isPlaying else { return }
+        guard player != nil || isPlaying || isPreparingPlayback else { return }
+        playbackRequestID = UUID()
         player?.stop()
         player = nil
         isPlaying = false
+        isPreparingPlayback = false
         stopTimer()
         deactivateSession()
     }
@@ -192,6 +217,7 @@ final class AudioPracticeService: NSObject, ObservableObject {
         let id = UUID()
         recognitionID = id
         isTranscribing = true
+        permissionDenied = false
         message = nil
         recognitionTimeout = Task { [weak self] in
             do { try await Task.sleep(for: .seconds(20)) } catch { return }
@@ -203,6 +229,7 @@ final class AudioPracticeService: NSObject, ObservableObject {
         }
         guard recognitionID == id else { return }
         guard status == .authorized else {
+            permissionDenied = true
             cancelTranscription(message: "语音识别权限未开启。你可以在设置中开启或手动输入英文回答。")
             return
         }
@@ -250,11 +277,12 @@ final class AudioPracticeService: NSObject, ObservableObject {
         if isPreparingRecording {
             recordingRequestID = UUID()
             isPreparingRecording = false
+            if !isPlaying { deactivateSession() }
         }
         if isRecording {
             stopRecording()
             message = "录音已中断，已有录音可回放或重新录制。"
-        } else if isPlaying {
+        } else if isPlaying || isPreparingPlayback {
             stopPlayback()
             message = "回放已中断，可以重新播放。"
         }
@@ -274,6 +302,7 @@ final class AudioPracticeService: NSObject, ObservableObject {
     func reset() {
         recordingRequestID = UUID()
         importID = UUID()
+        playbackRequestID = UUID()
         clearRecognition()
         recorder?.stop()
         recorder = nil
@@ -287,13 +316,38 @@ final class AudioPracticeService: NSObject, ObservableObject {
         isRecording = false
         isPreparingRecording = false
         isPlaying = false
+        isPreparingPlayback = false
         isImporting = false
+        permissionDenied = false
         message = nil
         deactivateSession()
     }
 
+    private func activateSession(category: AVAudioSession.Category, options: AVAudioSession.CategoryOptions = []) async throws {
+        // Serialize activation/deactivation off the UI thread on every supported iOS version.
+        // Reset queues deactivation after any pending activation, and request IDs
+        // prevent an obsolete completion from starting a recorder or player.
+        sessionMayBeActive = true
+        try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Void, Error>) in
+            Self.sessionQueue.async {
+                do {
+                    let session = AVAudioSession.sharedInstance()
+                    try session.setCategory(category, mode: .default, options: options)
+                    try session.setActive(true)
+                    continuation.resume()
+                } catch {
+                    continuation.resume(throwing: error)
+                }
+            }
+        }
+    }
+
     private func deactivateSession() {
-        try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
+        guard sessionMayBeActive else { return }
+        sessionMayBeActive = false
+        Self.sessionQueue.async {
+            try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
+        }
     }
 
     private func stopTimer() {

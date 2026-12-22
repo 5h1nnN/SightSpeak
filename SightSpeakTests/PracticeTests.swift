@@ -58,14 +58,14 @@ final class PracticeTests: XCTestCase {
     }
 
     @MainActor
-    func testBundledAudioCanPlayInSimulator() throws {
+    func testBundledAudioCanPlayInSimulator() async throws {
         let answer = try XCTUnwrap(DemoPracticeService().scenario(level: .cet4).answers.first)
         let url = try XCTUnwrap(answer.audioURL)
         let player = try AVAudioPlayer(contentsOf: url)
         XCTAssertGreaterThan(player.duration, 0.5)
         let audio = AudioPracticeService()
         audio.selectSample(url)
-        audio.togglePlayback()
+        await audio.togglePlayback()
         XCTAssertTrue(audio.isPlaying, audio.message ?? "Audio playback did not begin")
         audio.reset()
         XCTAssertFalse(audio.isPlaying)

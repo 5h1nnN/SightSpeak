@@ -11,6 +11,8 @@ extension Color {
 }
 
 struct PrimaryButtonStyle: ButtonStyle {
+    @Environment(\.isEnabled) private var isEnabled
+
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
             .font(.system(.headline, design: .rounded))
@@ -19,28 +21,54 @@ struct PrimaryButtonStyle: ButtonStyle {
             .padding(.vertical, 16)
             .foregroundStyle(.white)
             .background(Color.forest, in: RoundedRectangle(cornerRadius: 18))
-            .opacity(configuration.isPressed ? 0.75 : 1)
+            .opacity(!isEnabled ? 0.45 : configuration.isPressed ? 0.75 : 1)
     }
 }
 
 struct SecondaryButtonStyle: ButtonStyle {
+    @Environment(\.isEnabled) private var isEnabled
+    var verticalPadding: CGFloat = 13
+
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
             .font(.system(.subheadline, design: .rounded).weight(.semibold))
             .frame(maxWidth: .infinity)
             .padding(.horizontal, 14)
-            .padding(.vertical, 13)
+            .padding(.vertical, verticalPadding)
             .foregroundStyle(Color.forest)
             .background(Color.leaf, in: RoundedRectangle(cornerRadius: 15))
-            .opacity(configuration.isPressed ? 0.75 : 1)
+            .opacity(!isEnabled ? 0.45 : configuration.isPressed ? 0.75 : 1)
     }
 }
 
 extension View {
+    func bottomActionBar() -> some View {
+        padding(.horizontal, 24)
+            .padding(.vertical, 12)
+            .frame(maxWidth: .infinity)
+            .background(Color.paper.ignoresSafeArea(edges: .bottom))
+            .overlay(alignment: .top) { Divider() }
+    }
+
     func paperCard(padding: CGFloat = 18) -> some View {
         self.padding(padding)
             .frame(maxWidth: .infinity, alignment: .leading)
             .background(Color.paper, in: RoundedRectangle(cornerRadius: 20))
+    }
+}
+
+/// Keep related controls side by side at standard sizes and give larger
+/// accessibility text the full width of the screen.
+struct AdaptiveRow<Content: View>: View {
+    @Environment(\.dynamicTypeSize) private var dynamicType
+    var spacing: CGFloat = 12
+    @ViewBuilder var content: Content
+
+    var body: some View {
+        let layout = dynamicType.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: spacing))
+            : AnyLayout(HStackLayout(alignment: .top, spacing: spacing))
+        layout { content }
     }
 }
 
@@ -58,7 +86,7 @@ struct StateBadge: View {
     }
 }
 
-struct SceneImage: View {
+struct SceneImage: View, Equatable {
     let data: Data?
     var height: CGFloat = 180
     var contentMode: ContentMode = .fill

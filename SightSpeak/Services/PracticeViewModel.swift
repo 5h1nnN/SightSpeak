@@ -47,9 +47,10 @@ final class PracticeViewModel: ObservableObject {
         self.assessmentService = assessmentService
     }
 
-    var sampleImage: Data? {
-        Bundle.main.url(forResource: "park-walkway", withExtension: "jpg").flatMap { try? Data(contentsOf: $0) }
-    }
+    private static let bundledSampleImage = Bundle.main.url(forResource: "park-walkway", withExtension: "jpg")
+        .flatMap { try? Data(contentsOf: $0) }
+
+    var sampleImage: Data? { Self.bundledSampleImage }
     var comparison: PracticeComparison? {
         guard let session, session.attempts.count == 2 else { return nil }
         return PracticeComparison(task: session.task, first: session.attempts[0], second: session.attempts[1])

@@ -124,6 +124,39 @@ final class AssessmentStateTests: XCTestCase {
     }
 
     @MainActor
+    func testAssessmentNetworkFailureCanSwitchToIndependentDemo() async throws {
+        let scenario = try DemoPracticeService().scenario(level: .cet4)
+        let service = ControlledAssessmentService()
+        let model = PracticeViewModel(sceneService: FixedSceneService(task: scenario.task), assessmentService: service)
+        await model.chooseLiveSample().value
+        let generation = try XCTUnwrap(model.beginPractice())
+        await generation.value
+        let originalSession = model.session?.id
+        let sample = try XCTUnwrap(scenario.answers[0].audioURL)
+        let imported = await model.audio.importAudio(from: sample)
+        XCTAssertTrue(imported)
+        let temporary = try XCTUnwrap(model.audio.audioURL)
+        model.transcript = scenario.answers[0].transcript
+        let submission = try XCTUnwrap(model.submit())
+        let request = try await service.request(at: 0)
+        await service.complete(request, with: .failure(PracticeRequestFailure.unavailable))
+        await submission.value
+        XCTAssertEqual(model.assessmentFailure, .unavailable)
+        XCTAssertTrue(FileManager.default.fileExists(atPath: temporary.path))
+        model.chooseDemo()
+        XCTAssertFalse(FileManager.default.fileExists(atPath: temporary.path))
+        XCTAssertNil(model.session)
+        XCTAssertTrue(model.transcript.isEmpty)
+        model.beginPractice()
+        XCTAssertEqual(model.session?.mode, .demo)
+        XCTAssertNotEqual(model.session?.id, originalSession)
+        model.selectAnswer(scenario.answers[0])
+        model.submit()
+        XCTAssertEqual(model.step, .feedback)
+        model.finish()
+    }
+
+    @MainActor
     func testEmptyVocabularySupportsBothContentRounds() async throws {
         let scenario = try DemoPracticeService().scenario(level: .cet4)
         let original = scenario.task
@@ -227,6 +260,21 @@ final class AssessmentStateTests: XCTestCase {
 
 final class AudioSessionTests: XCTestCase {
     @MainActor
+    func testLeavingDuringPlaybackPreparationDoesNotRestoreAudio() async throws {
+        let sample = try XCTUnwrap(DemoPracticeService().scenario(level: .cet4).answers.first?.audioURL)
+        let audio = AudioPracticeService()
+        audio.selectSample(sample)
+        let preparation = Task { await audio.togglePlayback() }
+        await Task.yield()
+        audio.reset()
+        await preparation.value
+        XCTAssertFalse(audio.isPlaying)
+        XCTAssertFalse(audio.isPreparingPlayback)
+        XCTAssertNil(audio.audioURL)
+        XCTAssertTrue(FileManager.default.fileExists(atPath: sample.path))
+    }
+
+    @MainActor
     func testTimedRecordingAndReplacementOnSimulator() async throws {
         let audio = AudioPracticeService()
         defer { audio.reset() }
@@ -262,9 +310,15 @@ final class AudioSessionTests: XCTestCase {
         let copy = try XCTUnwrap(audio.audioURL)
         XCTAssertNotEqual(copy, sample)
         XCTAssertTrue(FileManager.default.fileExists(atPath: copy.path))
-        audio.togglePlayback()
+        await audio.togglePlayback()
         XCTAssertTrue(audio.isPlaying)
-        audio.interrupt()
+        NotificationCenter.default.post(name: AVAudioSession.interruptionNotification,
+                                        object: AVAudioSession.sharedInstance(),
+                                        userInfo: [AVAudioSessionInterruptionTypeKey: AVAudioSession.InterruptionType.began.rawValue])
+        for _ in 0..<20 {
+            if !audio.isPlaying { break }
+            try await Task.sleep(for: .milliseconds(50))
+        }
         XCTAssertFalse(audio.isPlaying)
         XCTAssertEqual(audio.audioURL, copy)
         let invalidFile = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString + ".m4a")
