@@ -1,4 +1,3 @@
-import PhotosUI
 import SwiftUI
 import UniformTypeIdentifiers
 
@@ -10,7 +9,7 @@ struct ImageConfirmationView: View {
             VStack(alignment: .leading, spacing: 20) {
                 StateBadge(label: model.level.title, color: .forest)
                 Text("观察你的场景").font(.system(.largeTitle, design: .serif).weight(.semibold))
-                SceneImage(data: model.imageData, height: 280)
+                SceneImage(data: model.imageData, height: 280, contentMode: .fit)
                 if model.isDemo {
                     StateBadge(label: "内置示范 · 预设任务与反馈", color: .forest)
                     Text("练习将使用真实词库中的场景词汇与两段预设回答，展示两轮学习流程。")
@@ -19,11 +18,41 @@ struct ImageConfirmationView: View {
                         .buttonStyle(PrimaryButtonStyle())
                         .accessibilityIdentifier("begin-practice")
                 } else {
-                    Text("照片已准备好") .font(.headline)
-                    Text("实时图像分析服务正在接入。当前可使用内置场景完成完整的练习示范。") .foregroundStyle(Color.muted)
-                    Button("体验内置示范") { model.chooseDemo() }.buttonStyle(PrimaryButtonStyle())
+                    Text("照片已准备好").font(.headline)
+                    Text("AI 将分析当前照片，并从对应等级的词库中寻找相关词汇。")
+                        .foregroundStyle(Color.muted)
+                    if model.generatingScene {
+                        HStack {
+                            ProgressView().tint(Color.forest)
+                            Text("正在分析场景与查找词汇…").font(.subheadline)
+                        }
+                        Button("取消生成") { model.cancelGeneration() }
+                            .buttonStyle(SecondaryButtonStyle())
+                            .accessibilityIdentifier("cancel-scene")
+                    } else {
+                        if let failure = model.sceneFailure {
+                            VStack(alignment: .leading, spacing: 8) {
+                                Label("暂时无法生成任务", systemImage: "exclamationmark.circle")
+                                    .font(.headline)
+                                Text(failure.message).font(.subheadline)
+                            }
+                            .foregroundStyle(Color.ink)
+                            .paperCard()
+                            .accessibilityIdentifier("scene-error")
+                        }
+                        if model.sceneFailure?.retryable != false {
+                            Button(model.sceneFailure == nil ? "生成情景任务" : "重新生成") { model.beginPractice() }
+                                .buttonStyle(PrimaryButtonStyle())
+                                .accessibilityIdentifier("generate-scene")
+                                .disabled(model.loadingImage)
+                        }
+                    }
                 }
-                Button("重新选图") { model.finish() }.buttonStyle(SecondaryButtonStyle())
+                ScenePhotoControls(model: model, replacing: true)
+                if !model.isDemo, model.sceneFailure != nil {
+                    Button("体验内置示范") { model.chooseDemo() }
+                        .buttonStyle(SecondaryButtonStyle())
+                }
             }
             .padding(24)
         }
@@ -44,14 +73,31 @@ struct ExpressionPracticeView: View {
                 VStack(alignment: .leading, spacing: 18) {
                     HStack {
                         StateBadge(label: session.mode.label, color: .forest)
+                            .accessibilityIdentifier("scene-mode")
+                        StateBadge(label: session.task.level.title, color: .forest)
+                            .accessibilityIdentifier("scene-level")
                         Spacer()
-                        Text("第 \(model.currentRound) / 2 轮")
-                            .font(.caption.weight(.semibold)).foregroundStyle(Color.muted)
+                        if session.mode == .demo {
+                            Text("第 \(model.currentRound) / 2 轮")
+                                .font(.caption.weight(.semibold)).foregroundStyle(Color.muted)
+                        }
                     }
-                    SceneImage(data: model.imageData, height: 168)
+                    SceneImage(data: model.imageData, height: 190, contentMode: .fit)
                     VStack(alignment: .leading, spacing: 10) {
                         Text(session.task.title).font(.system(.title2, design: .serif).weight(.semibold))
+                            .accessibilityIdentifier("scene-task-title")
                         Text(session.task.prompt).font(.body.weight(.medium))
+                        if session.mode == .live {
+                            DisclosureGroup("观察提示") {
+                                VStack(alignment: .leading, spacing: 8) {
+                                    ForEach(session.task.goals) { goal in
+                                        Text(goal.hint).font(.subheadline).foregroundStyle(Color.muted)
+                                    }
+                                }
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                                .padding(.top, 8)
+                            }
+                        }
                         if model.currentRound == 2, let attempt = model.latestAttempt {
                             Text(attempt.assessment.retryPrompt).font(.subheadline).foregroundStyle(Color.muted)
                             let selected = session.task.vocabulary.filter { session.practiceWordIds.contains($0.id) }
@@ -138,13 +184,20 @@ struct ExpressionPracticeView: View {
                                 }
                             }
                         }
-                        Button(model.currentRound == 1 ? "查看反馈" : "查看练习结果") {
-                            editing = false
-                            model.submit()
+                        if session.mode == .demo {
+                            Button(model.currentRound == 1 ? "查看反馈" : "查看练习结果") {
+                                editing = false
+                                model.submit()
+                            }
+                            .buttonStyle(PrimaryButtonStyle())
+                            .accessibilityIdentifier("submit-answer")
+                            .disabled(audio.isRecording || audio.isTranscribing)
+                        } else {
+                            Text("实时回答反馈暂未开放，你可以先查看词汇并练习表达。")
+                                .font(.footnote).foregroundStyle(Color.muted)
+                            Button("结束练习") { model.finish() }
+                                .buttonStyle(PrimaryButtonStyle())
                         }
-                        .buttonStyle(PrimaryButtonStyle())
-                        .accessibilityIdentifier("submit-answer")
-                        .disabled(audio.isRecording || audio.isTranscribing)
                     }
                     .paperCard()
                 }
@@ -167,6 +220,7 @@ struct ExpressionPracticeView: View {
                 Text("词汇提示").font(.headline)
                 Spacer()
                 Text("已查看 \(model.revealedWordIds.count)/\(task.vocabulary.count)").font(.caption).foregroundStyle(Color.muted)
+                    .accessibilityIdentifier("revealed-count")
             }
             if task.vocabulary.isEmpty {
                 Text("本轮暂无匹配词汇，可直接描述图片。").font(.subheadline).foregroundStyle(Color.muted)
@@ -174,12 +228,21 @@ struct ExpressionPracticeView: View {
             ForEach(Array(task.vocabulary.enumerated()), id: \.element.id) { index, word in
                 if model.revealedWordIds.contains(word.id) {
                     VStack(alignment: .leading, spacing: 4) {
-                        Text(word.lemma).font(.headline)
+                        HStack {
+                            Text(word.lemma).font(.headline)
+                            Spacer()
+                            Text(word.levels.map { $0 == .cet4 ? "CET-4" : "CET-6" }.joined(separator: " / "))
+                                .font(.caption).foregroundStyle(Color.muted)
+                        }
+                        if !word.partOfSpeech.isEmpty {
+                            Text(word.partOfSpeech).font(.caption).foregroundStyle(Color.muted)
+                        }
                         Text(word.meaningZh + " · " + word.collocation).font(.subheadline).foregroundStyle(Color.muted)
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .padding(12)
                     .background(Color.leaf, in: RoundedRectangle(cornerRadius: 12))
+                    .accessibilityIdentifier("revealed-word-\(index)")
                 } else {
                     Button { model.reveal(word) } label: {
                         HStack {

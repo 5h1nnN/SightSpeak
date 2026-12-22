@@ -1,9 +1,7 @@
-import PhotosUI
 import SwiftUI
 
 struct HomeView: View {
     @ObservedObject var model: PracticeViewModel
-    @State private var pickedImage: PhotosPickerItem?
 
     var body: some View {
         ScrollView {
@@ -53,26 +51,21 @@ struct HomeView: View {
                         }
                     }
                 }
-                PhotosPicker(selection: $pickedImage, matching: .images) {
-                    Label("从相册选择图片", systemImage: "photo.on.rectangle.angled")
-                }
-                .buttonStyle(PrimaryButtonStyle())
-                .accessibilityIdentifier("choose-photo")
-                .onChange(of: pickedImage) { _, item in
-                    guard let item else { return }
-                    Task { await model.loadPhoto { try await item.loadTransferable(type: Data.self) } }
-                }
+                ScenePhotoControls(model: model, replacing: false)
                 VStack(alignment: .leading, spacing: 14) {
                     HStack {
-                        Text("先试一场").font(.headline)
+                        Text("内置场景").font(.headline)
                         Spacer()
-                        StateBadge(label: "内置示范", color: .forest)
+                        StateBadge(label: "公园", color: .forest)
                     }
                     SceneImage(data: model.sampleImage, height: 148)
                     Text("A walk in the park")
                         .font(.system(.title2, design: .serif).weight(.semibold))
-                    Text("沿小路行走的人、草地和远山。体验两轮训练的完整流程。")
+                    Text("沿小路行走的人、草地和远山。")
                         .font(.subheadline).foregroundStyle(Color.muted)
+                    Button("使用这张图实时练习") { model.chooseLiveSample() }
+                        .buttonStyle(PrimaryButtonStyle())
+                        .accessibilityIdentifier("start-live-sample")
                     Button { model.chooseDemo() } label: {
                         HStack { Text("开始示范练习"); Spacer(); Image(systemName: "arrow.right") }
                     }
@@ -82,11 +75,6 @@ struct HomeView: View {
                 .paperCard()
             }
             .padding(24)
-        }
-        .overlay {
-            if model.loadingImage {
-                ProgressView("正在读取图片…").padding(20).background(.regularMaterial, in: RoundedRectangle(cornerRadius: 16))
-            }
         }
         .navigationBarHidden(true)
     }

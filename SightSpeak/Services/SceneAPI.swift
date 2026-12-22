@@ -19,6 +19,7 @@ struct SceneRequestFailure: LocalizedError, Equatable {
 
 struct SceneAPI: SceneGenerating {
     static let localBaseURL = URL(string: "http://127.0.0.1:8000")!
+    private static let requestTimeout: TimeInterval = 70
     private let baseURL: URL
     private let session: URLSession
 
@@ -28,7 +29,7 @@ struct SceneAPI: SceneGenerating {
             self.session = session
         } else {
             let configuration = URLSessionConfiguration.ephemeral
-            configuration.timeoutIntervalForRequest = 70
+            configuration.timeoutIntervalForRequest = Self.requestTimeout
             configuration.timeoutIntervalForResource = 75
             configuration.requestCachePolicy = .reloadIgnoringLocalCacheData
             configuration.urlCache = nil
@@ -75,7 +76,7 @@ struct SceneAPI: SceneGenerating {
         append("--\(boundary)\r\nContent-Disposition: form-data; name=\"image\"; filename=\"scene.jpg\"\r\nContent-Type: image/jpeg\r\n\r\n")
         body.append(image)
         append("\r\n--\(boundary)--\r\n")
-        var request = URLRequest(url: baseURL.appendingPathComponent("v1/scenes"))
+        var request = URLRequest(url: baseURL.appendingPathComponent("v1/scenes"), timeoutInterval: Self.requestTimeout)
         request.httpMethod = "POST"
         request.setValue("multipart/form-data; boundary=\(boundary)", forHTTPHeaderField: "Content-Type")
         request.setValue("application/json", forHTTPHeaderField: "Accept")

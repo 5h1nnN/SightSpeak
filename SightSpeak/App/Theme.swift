@@ -61,13 +61,14 @@ struct StateBadge: View {
 struct SceneImage: View {
     let data: Data?
     var height: CGFloat = 180
+    var contentMode: ContentMode = .fill
 
     var body: some View {
         GeometryReader { geometry in
             if let data, let uiImage = UIImage(data: data) {
                 Image(uiImage: uiImage)
                     .resizable()
-                    .scaledToFill()
+                    .aspectRatio(contentMode: contentMode)
                     .frame(width: geometry.size.width, height: height)
                     .clipped()
             } else {
@@ -75,6 +76,7 @@ struct SceneImage: View {
             }
         }
         .frame(height: height)
+        .background(Color.ink.opacity(0.06))
         .clipShape(RoundedRectangle(cornerRadius: 18))
         .accessibilityLabel("练习场景图片")
     }
