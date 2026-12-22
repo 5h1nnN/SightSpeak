@@ -1,0 +1,402 @@
+[
+  {
+    "case": "study-cet4",
+    "level": "CET4",
+    "sourceVersion": "ecdict-wordtyper-2.0.0-b5790ca",
+    "sceneRequestId": "f967215b-c1a8-4ed4-a597-1ed078506250",
+    "sceneSeconds": 24.96,
+    "goalReferences": {
+      "g1": "A wooden desk stands against a plain white wall.",
+      "g2": "An open laptop sits on the desk.",
+      "g3": "Loose papers and documents lie across the desk."
+    },
+    "selectedWords": [
+      {
+        "id": "cet:lamp",
+        "lemma": "lamp",
+        "levels": [
+          "CET4",
+          "CET6"
+        ],
+        "meaningZh": "灯"
+      },
+      {
+        "id": "cet:screen",
+        "lemma": "screen",
+        "levels": [
+          "CET4",
+          "CET6"
+        ],
+        "meaningZh": "屏幕"
+      },
+      {
+        "id": "cet:stack",
+        "lemma": "stack",
+        "levels": [
+          "CET4",
+          "CET6"
+        ],
+        "meaningZh": "堆"
+      },
+      {
+        "id": "cet:document",
+        "lemma": "document",
+        "levels": [
+          "CET4",
+          "CET6"
+        ],
+        "meaningZh": "文件"
+      },
+      {
+        "id": "cet:notebook",
+        "lemma": "notebook",
+        "levels": [
+          "CET4",
+          "CET6"
+        ],
+        "meaningZh": "笔记本"
+      }
+    ],
+    "rounds": [
+      {
+        "round": 1,
+        "requestId": "bce07f45-7d3d-4c14-9b17-09c79c3f3bf1",
+        "seconds": 19.67,
+        "goalCoverage": 0,
+        "correctWordCount": 0,
+        "goals": [
+          {
+            "goalId": "g1",
+            "status": "uncertain",
+            "evidence": "a wooden table",
+            "hint": "你提到了木制的桌子，但没有说明它靠着一面干净的白墙（against a plain white wall），请补上这个位置关系。"
+          },
+          {
+            "goalId": "g2",
+            "status": "uncertain",
+            "evidence": "There is a computer",
+            "hint": "你只说了 computer，请明确是笔记本电脑（laptop）并且是打开着的（open）。"
+          },
+          {
+            "goalId": "g3",
+            "status": "missing",
+            "evidence": null,
+            "hint": "还没有提到桌面上散放的文件和纸张，可以说 Loose papers and documents are spread across the desk."
+          }
+        ],
+        "words": [
+          {
+            "wordId": "cet:lamp",
+            "status": "missing",
+            "evidence": null,
+            "hint": "未提到台灯，可说 A black desk lamp with a long arm stands on the left side of the desk."
+          },
+          {
+            "wordId": "cet:screen",
+            "status": "missing",
+            "evidence": null,
+            "hint": "未提到屏幕，可说 The laptop screen is dark because the computer is not in use."
+          },
+          {
+            "wordId": "cet:stack",
+            "status": "missing",
+            "evidence": null,
+            "hint": "未提到书堆，可说 There is a stack of books on the right side of the desk."
+          },
+          {
+            "wordId": "cet:document",
+            "status": "missing",
+            "evidence": null,
+            "hint": "未提到文件，可说 Several documents are spread across the desk surface."
+          },
+          {
+            "wordId": "cet:notebook",
+            "status": "missing",
+            "evidence": null,
+            "hint": "未提到笔记本，可说 A pen rests on top of a notebook at the front of the desk."
+          }
+        ],
+        "suggestions": [
+          {
+            "original": "a wooden table",
+            "revision": "a wooden desk",
+            "explanation": "场景中的家具是书桌，用 desk 比 table 更准确；table 泛指桌子，不能体现\"办公桌/书桌\"的用途。"
+          }
+        ],
+        "retryPrompt": "Try again: say that a wooden desk stands against a plain white wall, then describe the open laptop and its dark screen, the loose papers and documents, the black desk lamp, the stack of books and the notebook with a pen."
+      },
+      {
+        "round": 2,
+        "requestId": "ff660405-34c6-40cb-9eae-61c39fe03bd2",
+        "seconds": 7.62,
+        "goalCoverage": 2,
+        "correctWordCount": 5,
+        "goals": [
+          {
+            "goalId": "g1",
+            "status": "uncertain",
+            "evidence": "a light wooden desk",
+            "hint": "你说了桌子是浅色木制的，但没有提到桌子后面是一面空白的白墙，请补上背景。"
+          },
+          {
+            "goalId": "g2",
+            "status": "covered",
+            "evidence": "An open portable computer is on a light wooden desk",
+            "hint": null
+          },
+          {
+            "goalId": "g3",
+            "status": "covered",
+            "evidence": "loose documents, a notebook and files in a holder, with some rolled papers nearby",
+            "hint": null
+          }
+        ],
+        "words": [
+          {
+            "wordId": "cet:lamp",
+            "status": "used",
+            "evidence": "A black desk lamp with a long thin arm",
+            "hint": null
+          },
+          {
+            "wordId": "cet:screen",
+            "status": "used",
+            "evidence": "with a dark screen and a keyboard",
+            "hint": null
+          },
+          {
+            "wordId": "cet:stack",
+            "status": "used",
+            "evidence": "stacks of books",
+            "hint": null
+          },
+          {
+            "wordId": "cet:document",
+            "status": "used",
+            "evidence": "loose documents",
+            "hint": null
+          },
+          {
+            "wordId": "cet:notebook",
+            "status": "used",
+            "evidence": "a notebook",
+            "hint": null
+          }
+        ],
+        "suggestions": [
+          {
+            "original": "An open portable computer is on a light wooden desk",
+            "revision": "An open laptop sits on a light wooden desk",
+            "explanation": "日常英语中更常说 laptop；用 sits 描述物品摆放位置比 is on 更自然。"
+          },
+          {
+            "original": "several volumes",
+            "revision": "several books",
+            "explanation": "volume 多指卷册或大部头著作，这里指普通的书堆，用 books 更贴切。"
+          }
+        ],
+        "retryPrompt": "Say again, and this time mention what is behind the desk (a plain white wall). Use \"laptop\" instead of \"portable computer\", and keep \"desk lamp\", \"screen\", \"stacks of books\", \"documents\" and \"notebook\"."
+      }
+    ]
+  },
+  {
+    "case": "food-cet6",
+    "level": "CET6",
+    "sourceVersion": "ecdict-wordtyper-2.0.0-b5790ca",
+    "sceneRequestId": "b63daf79-3edf-48b5-b189-1b33476771c9",
+    "sceneSeconds": 17.34,
+    "goalReferences": {
+      "g1": "Two rounded mounds of white rice sit on a white plate.",
+      "g2": "A cooked mixture of vegetables is placed between the rice mounds.",
+      "g3": "A person in a red patterned shirt sits at the table with a hand resting on it."
+    },
+    "selectedWords": [
+      {
+        "id": "cet:portion",
+        "lemma": "portion",
+        "levels": [
+          "CET4",
+          "CET6"
+        ],
+        "meaningZh": "一份"
+      },
+      {
+        "id": "cet:mixture",
+        "lemma": "mixture",
+        "levels": [
+          "CET4",
+          "CET6"
+        ],
+        "meaningZh": "混合物"
+      },
+      {
+        "id": "cet:onion",
+        "lemma": "onion",
+        "levels": [
+          "CET4",
+          "CET6"
+        ],
+        "meaningZh": "洋葱"
+      },
+      {
+        "id": "cet:slice",
+        "lemma": "slice",
+        "levels": [
+          "CET4",
+          "CET6"
+        ],
+        "meaningZh": "切成薄片, 切下"
+      },
+      {
+        "id": "cet:pattern",
+        "lemma": "pattern",
+        "levels": [
+          "CET4",
+          "CET6"
+        ],
+        "meaningZh": "图案"
+      }
+    ],
+    "rounds": [
+      {
+        "round": 1,
+        "requestId": "16d6e3cb-c46a-42c9-ad57-c0fd29f8e701",
+        "seconds": 5.01,
+        "goalCoverage": 1,
+        "correctWordCount": 0,
+        "goals": [
+          {
+            "goalId": "g1",
+            "status": "covered",
+            "evidence": "There is rice on a plate.",
+            "hint": null
+          },
+          {
+            "goalId": "g2",
+            "status": "missing",
+            "evidence": null,
+            "hint": "补充说明两堆米饭之间放着什么：炒过的蔬菜混合物（含绿色、红色菜块和浅色洋葱片）。"
+          },
+          {
+            "goalId": "g3",
+            "status": "missing",
+            "evidence": null,
+            "hint": "描述坐在桌边的人：穿红色带图案的衬衫，一只手放在桌面上。"
+          }
+        ],
+        "words": [
+          {
+            "wordId": "cet:portion",
+            "status": "missing",
+            "evidence": null,
+            "hint": "用 \"a portion of rice\" 或 \"two portions\" 表达\"一份/几份米饭\"，如 There are two portions of rice on the plates."
+          },
+          {
+            "wordId": "cet:mixture",
+            "status": "missing",
+            "evidence": null,
+            "hint": "用 \"a mixture of vegetables\" 描述米饭中间那道菜，而不是只说 food 或 dish。"
+          },
+          {
+            "wordId": "cet:onion",
+            "status": "missing",
+            "evidence": null,
+            "hint": "提到浅色的洋葱片，例如 \"with some pale onion slices in it\"。"
+          },
+          {
+            "wordId": "cet:slice",
+            "status": "missing",
+            "evidence": null,
+            "hint": "用动词形式描述做法：\"The onion is sliced thinly and cooked with the other vegetables.\""
+          },
+          {
+            "wordId": "cet:pattern",
+            "status": "missing",
+            "evidence": null,
+            "hint": "描述衣服时用 \"a red patterned shirt\" 表示红色带图案的衬衫。"
+          }
+        ],
+        "suggestions": [
+          {
+            "original": "There is rice on a plate.",
+            "revision": "There is a generous portion of rice on a white plate.",
+            "explanation": "句子本身语法正确，但可加入 portion 等目标词和颜色细节，使描述更具体、更自然。"
+          }
+        ],
+        "retryPrompt": "Say what else is on the table: describe the vegetable mixture between the rice mounds (mention the onions and how they are sliced), then describe the person in the red patterned shirt with a hand on the table. Try to use \"portion\", \"mixture\", \"onion\", \"sliced\" and \"patterned\"."
+      },
+      {
+        "round": 2,
+        "requestId": "2dbb8727-3856-4a5b-a160-b968d461e409",
+        "seconds": 5.46,
+        "goalCoverage": 3,
+        "correctWordCount": 5,
+        "goals": [
+          {
+            "goalId": "g1",
+            "status": "covered",
+            "evidence": "Two portions of white rice with visible grains sit on a white plate.",
+            "hint": null
+          },
+          {
+            "goalId": "g2",
+            "status": "covered",
+            "evidence": "A mixture of meat, sliced onions, red tomato pieces and green pepper is in a reddish sauce between the portions.",
+            "hint": null
+          },
+          {
+            "goalId": "g3",
+            "status": "covered",
+            "evidence": "a person in a red patterned shirt sits behind the table with a hand near it.",
+            "hint": null
+          }
+        ],
+        "words": [
+          {
+            "wordId": "cet:portion",
+            "status": "used",
+            "evidence": "Two portions of white rice",
+            "hint": null
+          },
+          {
+            "wordId": "cet:mixture",
+            "status": "used",
+            "evidence": "A mixture of meat",
+            "hint": null
+          },
+          {
+            "wordId": "cet:onion",
+            "status": "used",
+            "evidence": "sliced onions",
+            "hint": null
+          },
+          {
+            "wordId": "cet:slice",
+            "status": "used",
+            "evidence": "sliced onions",
+            "hint": null
+          },
+          {
+            "wordId": "cet:pattern",
+            "status": "used",
+            "evidence": "a red patterned shirt",
+            "hint": null
+          }
+        ],
+        "suggestions": [
+          {
+            "original": "sits behind the table with a hand near it",
+            "revision": "sits at the table with one hand resting on it",
+            "explanation": "图中人是坐在桌边、手放在桌面上，用 at the table 和 resting on it 比 behind the table / near it 更准确自然。"
+          },
+          {
+            "original": "is in a reddish sauce between the portions",
+            "revision": "is served in a reddish sauce between the two mounds of rice",
+            "explanation": "描述摆盘时用 is served in 更地道，并可用 mounds of rice 回指前面的米饭，避免重复 portions。"
+          }
+        ],
+        "retryPrompt": "Good work. Now add the two details you left out: the thin white cord hanging near the person's chest and the yellow-green cup at the top left edge. Also try describing the rice as a generous portion and say the hand is resting on the table."
+      }
+    ]
+  }
+]

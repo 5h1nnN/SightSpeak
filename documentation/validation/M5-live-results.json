@@ -1,0 +1,255 @@
+[
+  {
+    "case": "park",
+    "photo": "SightSpeak/Resources/park-walkway.jpg",
+    "level": "CET6",
+    "taskTitle": "Walkers on a Park Path",
+    "sessionId": "beb02a8c-a8f0-4c99-bd31-f4694b11a7af",
+    "vocabularyVersion": "ecdict-wordtyper-2.0.0-b5790ca",
+    "sceneRequestId": "2a5bc1ee-24ae-4828-b6e0-eb58b9474b94",
+    "sceneSeconds": 9.8,
+    "candidateIds": [
+      "cet:landscape",
+      "cet:pedestrian",
+      "cet:stroll",
+      "cet:bench",
+      "cet:distant",
+      "cet:horizon",
+      "cet:meadow",
+      "cet:outdoor",
+      "cet:path",
+      "cet:trail",
+      "cet:pave",
+      "cet:scatter",
+      "cet:slope",
+      "cet:pavement",
+      "cet:distance"
+    ],
+    "selectedWordLevels": {
+      "cet:meadow": [
+        "CET4",
+        "CET6"
+      ],
+      "cet:path": [
+        "CET4",
+        "CET6"
+      ],
+      "cet:stroll": [
+        "CET6"
+      ],
+      "cet:pedestrian": [
+        "CET6"
+      ],
+      "cet:horizon": [
+        "CET4",
+        "CET6"
+      ]
+    },
+    "rounds": [
+      {
+        "round": 1,
+        "requestId": "9dd8428d-8250-4e25-a618-dc517545640a",
+        "seconds": 14.41,
+        "clientContentCoverage": "1/3",
+        "clientTargetWordUse": "1/5",
+        "proxyWordStatuses": {
+          "cet:meadow": "missing",
+          "cet:path": "used",
+          "cet:stroll": "missing",
+          "cet:pedestrian": "equivalent",
+          "cet:horizon": "missing"
+        }
+      },
+      {
+        "round": 2,
+        "requestId": "5806f9ca-9c71-4e7b-8937-b71c14e66ff1",
+        "seconds": 19.66,
+        "clientContentCoverage": "3/3",
+        "clientTargetWordUse": "5/5",
+        "proxyWordStatuses": {
+          "cet:meadow": "used",
+          "cet:path": "used",
+          "cet:stroll": "used",
+          "cet:pedestrian": "used",
+          "cet:horizon": "used"
+        }
+      }
+    ],
+    "newCorrectWordIds": [
+      "cet:meadow",
+      "cet:stroll",
+      "cet:pedestrian",
+      "cet:horizon"
+    ]
+  },
+  {
+    "case": "study",
+    "photo": "model-proxy/tests/samples/study-desk.jpg",
+    "level": "CET4",
+    "taskTitle": "A Desk with a Laptop and Books",
+    "sessionId": "b198e3d5-386b-4150-aa28-714f7809bef8",
+    "vocabularyVersion": "ecdict-wordtyper-2.0.0-b5790ca",
+    "sceneRequestId": "f9958542-36fa-4885-93d9-69b11972effd",
+    "sceneSeconds": 16.42,
+    "candidateIds": [
+      "cet:background",
+      "cet:cable",
+      "cet:cord",
+      "cet:document",
+      "cet:file",
+      "cet:keyboard",
+      "cet:lamp",
+      "cet:notebook",
+      "cet:pile",
+      "cet:screen",
+      "cet:sheet",
+      "cet:stack",
+      "cet:wooden",
+      "cet:device",
+      "cet:volume"
+    ],
+    "selectedWordLevels": {
+      "cet:wooden": [
+        "CET4",
+        "CET6"
+      ],
+      "cet:lamp": [
+        "CET4",
+        "CET6"
+      ],
+      "cet:stack": [
+        "CET4",
+        "CET6"
+      ],
+      "cet:document": [
+        "CET4",
+        "CET6"
+      ],
+      "cet:cord": [
+        "CET4",
+        "CET6"
+      ]
+    },
+    "rounds": [
+      {
+        "round": 1,
+        "requestId": "1e38b2aa-4cef-4475-b513-333d24d85c41",
+        "seconds": 12.29,
+        "clientContentCoverage": "0/3",
+        "clientTargetWordUse": "0/5",
+        "proxyWordStatuses": {
+          "cet:wooden": "missing",
+          "cet:lamp": "missing",
+          "cet:stack": "missing",
+          "cet:document": "missing",
+          "cet:cord": "missing"
+        }
+      },
+      {
+        "round": 2,
+        "requestId": "eee5ecbe-f168-4d65-8422-dc2f5911f179",
+        "seconds": 7.85,
+        "clientContentCoverage": "3/3",
+        "clientTargetWordUse": "5/5",
+        "proxyWordStatuses": {
+          "cet:wooden": "used",
+          "cet:lamp": "used",
+          "cet:stack": "used",
+          "cet:document": "used",
+          "cet:cord": "used"
+        }
+      }
+    ],
+    "newCorrectWordIds": [
+      "cet:wooden",
+      "cet:lamp",
+      "cet:stack",
+      "cet:document",
+      "cet:cord"
+    ]
+  },
+  {
+    "case": "food",
+    "photo": "model-proxy/tests/samples/rice-vegetables.jpg",
+    "level": "CET6",
+    "taskTitle": "Rice and Stir-Fried Vegetables on a Dining Table",
+    "sessionId": "fff716ff-7a72-47c5-8504-0f7786f71be1",
+    "vocabularyVersion": "ecdict-wordtyper-2.0.0-b5790ca",
+    "sceneRequestId": "221a0aed-008c-46cd-8e22-e489f2c1aea5",
+    "sceneSeconds": 12.05,
+    "candidateIds": [
+      "cet:bone",
+      "cet:bowl",
+      "cet:grain",
+      "cet:onion",
+      "cet:pepper",
+      "cet:portion",
+      "cet:tomato",
+      "cet:utensil",
+      "cet:ingredient",
+      "cet:mixture",
+      "cet:tray",
+      "cet:second-hand",
+      "cet:slice"
+    ],
+    "selectedWordLevels": {
+      "cet:onion": [
+        "CET4",
+        "CET6"
+      ],
+      "cet:pepper": [
+        "CET4",
+        "CET6"
+      ],
+      "cet:mixture": [
+        "CET4",
+        "CET6"
+      ],
+      "cet:slice": [
+        "CET4",
+        "CET6"
+      ],
+      "cet:portion": [
+        "CET4",
+        "CET6"
+      ]
+    },
+    "rounds": [
+      {
+        "round": 1,
+        "requestId": "3c398971-028b-4643-a06c-d59a8875d605",
+        "seconds": 8.54,
+        "clientContentCoverage": "1/3",
+        "clientTargetWordUse": "0/5",
+        "proxyWordStatuses": {
+          "cet:onion": "missing",
+          "cet:pepper": "missing",
+          "cet:mixture": "missing",
+          "cet:slice": "missing",
+          "cet:portion": "missing"
+        }
+      },
+      {
+        "round": 2,
+        "requestId": "ed021c25-1479-4fe3-99ec-9a90f305549a",
+        "seconds": 10.33,
+        "clientContentCoverage": "3/3",
+        "clientTargetWordUse": "5/5",
+        "proxyWordStatuses": {
+          "cet:onion": "used",
+          "cet:pepper": "used",
+          "cet:mixture": "used",
+          "cet:slice": "used",
+          "cet:portion": "used"
+        }
+      }
+    ],
+    "newCorrectWordIds": [
+      "cet:onion",
+      "cet:pepper",
+      "cet:mixture",
+      "cet:slice",
+      "cet:portion"
+    ]
+  }
+]
