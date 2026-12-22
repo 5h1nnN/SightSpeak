@@ -112,8 +112,7 @@ def inflect(lemma: str, parts_of_speech: str) -> tuple[str, ...]:
     return tuple(sorted(forms))
 
 
-def match_forms(text: str, forms: tuple[str, ...]) -> list[str]:
-    """Return verbatim spans; aliases are intentionally not accepted as word usage."""
+def form_matches(text: str, forms: tuple[str, ...]) -> list[re.Match[str]]:
     patterns = []
     for form in sorted(set(forms), key=len, reverse=True):
         if form:
@@ -121,4 +120,20 @@ def match_forms(text: str, forms: tuple[str, ...]) -> list[str]:
     if not patterns:
         return []
     pattern = r"(?<![\w])(?:" + "|".join(patterns) + r")(?![\w])"
-    return list(dict.fromkeys(match.group() for match in re.finditer(pattern, text, re.IGNORECASE)))
+    return list(re.finditer(pattern, text, re.IGNORECASE))
+
+
+def match_forms(text: str, forms: tuple[str, ...]) -> list[str]:
+    """Return verbatim matches; aliases are not accepted as word usage."""
+    return list(dict.fromkeys(match.group() for match in form_matches(text, forms)))
+
+
+def evidence_has_form(transcript: str, evidence: str, forms: tuple[str, ...]) -> bool:
+    # Check boundaries in the entire answer, not in a model-selected substring.
+    # For example, evidence 'a path' is a substring of 'a pathway' but is not a
+    # complete path occurrence in that answer.
+    if not evidence:
+        return False
+    matches = form_matches(transcript, forms)
+    return any(start.start() <= match.start() and match.end() <= start.end()
+               for start in re.finditer(re.escape(evidence), transcript) for match in matches)

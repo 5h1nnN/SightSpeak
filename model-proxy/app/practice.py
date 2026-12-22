@@ -12,7 +12,7 @@ from pydantic import Field, StringConstraints, model_validator
 
 from app.config import Settings
 from app.errors import ErrorCode, ServiceError
-from app.inflections import match_forms
+from app.inflections import evidence_has_form, match_forms
 from app.model_client import Model, validated_completion
 from app.prompts import prompt
 from app.schemas import Assessment, AssessmentRequest, Contract, Goal, Level, Observation, SceneTask, SceneVocabulary
@@ -147,7 +147,7 @@ def validate_assessment(payload: dict, task: SceneTask, transcript: str, words: 
     for word_result in result.vocabularyResults:
         entry = words[word_result.wordId]
         transcript_matches = match_forms(transcript, entry.accepted_forms)
-        evidence_matches = match_forms(word_result.evidence or "", entry.accepted_forms)
+        evidence_matches = evidence_has_form(transcript, word_result.evidence or "", entry.accepted_forms)
         if word_result.status in {"used", "misused"} and not evidence_matches:
             raise ValueError(f"{word_result.wordId}: used or misused evidence must include an allowed target form")
         if word_result.status == "equivalent" and evidence_matches:
