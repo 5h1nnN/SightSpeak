@@ -21,6 +21,7 @@ SightSpeak 是面向中国大学生的 iOS 情景英语词汇与口语训练应�
 | iOS 客户端 | SwiftUI、Swift、MVVM，初始部署目标 iOS 17+ |
 | 媒体与语音 | AVFoundation、PhotosUI、Core Graphics / Image I/O、Speech |
 | 并发与网络 | Swift Concurrency、DispatchQueue、URLSession、Codable |
+| 本地学习记录（M6.1 计划） | SwiftData 存储历史评价与重点单词，支持离线查看和本地管理 |
 | 模型代理服务 | Python、FastAPI、SQLite |
 | AI | 同济 AGI 服务（Qwen4-35B-A3B）、四/六级词库检索增强生成（RAG）、结构化反馈 |
 
@@ -29,6 +30,8 @@ SightSpeak 是面向中国大学生的 iOS 情景英语词汇与口语训练应�
 ## 项目状态
 
 M1–M5 已完成，M6 技术验收已完成，真人试用留待后续。iOS 已联通真实图片处理、CET 分级词库任务、录音回放、英文文本确认、实际 AI 词汇与内容诊断及第二轮对比。实时练习复用固定任务、会话 ID 和词库版本，支持取消、重试及按需揭示词卡。内置示范可独立完成两轮练习。
+
+新增 M6.1（待实现）：由客户端本地数据库自动保存通过校验的实时练习评价，记录单轮和完整双轮历史，并依据遗漏、误用及同义表达状态积累重点单词，提供手动收藏、筛选、离线查阅及删除。完成 M6.1 技术验收后进入 M7 答辩交付。详见 [开发实施计划 §9.4](documentation/开发实施计划.md) 与 [项目设计文档](documentation/项目设计文档.md)。
 
 ## 项目文档
 
