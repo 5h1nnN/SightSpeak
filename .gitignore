@@ -31,3 +31,6 @@ model-proxy/vocab/*.building
 *.store
 *.store-shm
 *.store-wal
+
+# Local ASR engine, compiled binary and model weights
+model-proxy/.asr/

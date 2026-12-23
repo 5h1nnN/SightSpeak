@@ -18,10 +18,12 @@ from app.model_client import Model, ModelClient
 from app.practice import evaluate_answer, generate_scene
 from app.schemas import Assessment, AssessmentRequest, Level, SceneTask
 from app.vocabulary import DATABASE, VocabularyUnavailable, VocabularyVersionMismatch
+from app.transcription import MAX_AUDIO_BYTES, transcribe_audio
 
 log = logging.getLogger("uvicorn.error")
 SCENE_LIMIT = MAX_IMAGE_BYTES + 64 * 1024
 ASSESSMENT_LIMIT = 128 * 1024
+TRANSCRIPTION_LIMIT = MAX_AUDIO_BYTES + 64 * 1024
 
 
 class BodyLimitMiddleware:
@@ -30,7 +32,8 @@ class BodyLimitMiddleware:
         self.app = app
 
     async def __call__(self, scope, receive, send):
-        limit = {"/v1/scenes": SCENE_LIMIT, "/v1/assessments": ASSESSMENT_LIMIT}.get(scope.get("path"))
+        limit = {"/v1/scenes": SCENE_LIMIT, "/v1/assessments": ASSESSMENT_LIMIT,
+                 "/v1/transcriptions": TRANSCRIPTION_LIMIT}.get(scope.get("path"))
         if scope["type"] != "http" or scope.get("method") != "POST" or limit is None:
             return await self.app(scope, receive, send)
         headers = dict(scope.get("headers", []))
@@ -59,24 +62,29 @@ class BodyLimitMiddleware:
                         return await receive()
 
                     return await self.app(scope, replay, send)
-        error = ServiceError(ErrorCode.REQUEST_TOO_LARGE)
+        message = "录音文件过大，请选择不超过 8 MiB 的音频。" if scope.get("path") == "/v1/transcriptions" else None
+        error = ServiceError(ErrorCode.REQUEST_TOO_LARGE, message)
         await JSONResponse(error.payload(), status_code=error.status)(scope, receive, send)
 
 
 app = FastAPI(title="SightSpeak model proxy", version="0.2.0")
 app.add_middleware(BodyLimitMiddleware)
 model_slots = asyncio.Semaphore(2)
+asr_slots = asyncio.Semaphore(1)
 T = TypeVar("T")
 
 
-async def run_model_request(request: Request, operation: Callable[[], Awaitable[T]], timeout: float) -> T | Response:
+async def run_model_request(
+    request: Request, operation: Callable[[], Awaitable[T]], timeout: float,
+    *, slots: asyncio.Semaphore | None = None, timeout_code: ErrorCode = ErrorCode.MODEL_TIMEOUT,
+) -> T | Response:
     """Cancel work promptly when the client leaves, including queued requests."""
     async def run() -> T:
         try:
-            async with asyncio.timeout(timeout), model_slots:
+            async with asyncio.timeout(timeout), (slots if slots is not None else model_slots):
                 return await operation()
         except TimeoutError as exc:
-            raise ServiceError(ErrorCode.MODEL_TIMEOUT) from exc
+            raise ServiceError(timeout_code) from exc
 
     async def wait_for_disconnect() -> None:
         while True:
@@ -175,3 +183,15 @@ async def assessments(
     model: Annotated[Model, Depends(get_model)], db_path: Annotated[Path, Depends(get_database)],
 ):
     return await run_model_request(http_request, lambda: evaluate_answer(model, settings, request, db_path), 40)
+
+
+@app.post("/v1/transcriptions")
+async def transcriptions(http_request: Request, audio: Annotated[UploadFile, File()]):
+    try:
+        data = await audio.read(MAX_AUDIO_BYTES + 1)
+    finally:
+        await audio.close()
+    return await run_model_request(
+        http_request, lambda: transcribe_audio(data), 45,
+        slots=asr_slots, timeout_code=ErrorCode.ASR_TIMEOUT,
+    )

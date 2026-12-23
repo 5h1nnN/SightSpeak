@@ -3,6 +3,10 @@ from enum import StrEnum
 
 class ErrorCode(StrEnum):
     INVALID_IMAGE = "INVALID_IMAGE"
+    INVALID_AUDIO = "INVALID_AUDIO"
+    NO_SPEECH = "NO_SPEECH"
+    ASR_UNAVAILABLE = "ASR_UNAVAILABLE"
+    ASR_TIMEOUT = "ASR_TIMEOUT"
     INVALID_INPUT = "INVALID_INPUT"
     REQUEST_TOO_LARGE = "REQUEST_TOO_LARGE"
     VOCABULARY_UNAVAILABLE = "VOCABULARY_UNAVAILABLE"
@@ -14,6 +18,10 @@ class ErrorCode(StrEnum):
 
 ERRORS = {
     ErrorCode.INVALID_IMAGE: (422, False, "请选择包含清晰场景的 JPEG 或 PNG 图片。"),
+    ErrorCode.INVALID_AUDIO: (422, False, "请选择可播放、时长不超过 60 秒、大小不超过 8 MiB 的音频。"),
+    ErrorCode.NO_SPEECH: (422, True, "未识别到清晰的英语语音，请重录或手动输入。"),
+    ErrorCode.ASR_UNAVAILABLE: (503, True, "本机语音转写暂不可用，请检查本机代理或重试。"),
+    ErrorCode.ASR_TIMEOUT: (504, True, "本机转写超时，请重试。"),
     ErrorCode.INVALID_INPUT: (422, False, "请检查练习等级、任务与确认后的英文回答。"),
     ErrorCode.REQUEST_TOO_LARGE: (413, False, "请求内容过大，请重新选择或压缩图片。"),
     ErrorCode.VOCABULARY_UNAVAILABLE: (503, True, "词库暂时不可用，请稍后重试。"),
