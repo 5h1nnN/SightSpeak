@@ -15,8 +15,8 @@ from app.config import Settings
 from app.errors import ErrorCode, ServiceError
 from app.images import MAX_IMAGE_BYTES, prepare_image
 from app.model_client import Model, ModelClient
-from app.practice import evaluate_answer, generate_scene
-from app.schemas import Assessment, AssessmentRequest, Level, SceneTask
+from app.practice import evaluate_answer, evaluate_interview, generate_scene
+from app.schemas import Assessment, AssessmentRequest, InterviewFeedback, InterviewRequest, Level, SceneTask
 from app.vocabulary import DATABASE, VocabularyUnavailable, VocabularyVersionMismatch
 from app.transcription import MAX_AUDIO_BYTES, transcribe_audio
 
@@ -33,7 +33,7 @@ class BodyLimitMiddleware:
 
     async def __call__(self, scope, receive, send):
         limit = {"/v1/scenes": SCENE_LIMIT, "/v1/assessments": ASSESSMENT_LIMIT,
-                 "/v1/transcriptions": TRANSCRIPTION_LIMIT}.get(scope.get("path"))
+                 "/v1/interviews": ASSESSMENT_LIMIT, "/v1/transcriptions": TRANSCRIPTION_LIMIT}.get(scope.get("path"))
         if scope["type"] != "http" or scope.get("method") != "POST" or limit is None:
             return await self.app(scope, receive, send)
         headers = dict(scope.get("headers", []))
@@ -183,6 +183,14 @@ async def assessments(
     model: Annotated[Model, Depends(get_model)], db_path: Annotated[Path, Depends(get_database)],
 ):
     return await run_model_request(http_request, lambda: evaluate_answer(model, settings, request, db_path), 40)
+
+
+@app.post("/v1/interviews", response_model=InterviewFeedback)
+async def interviews(
+    http_request: Request, request: InterviewRequest, settings: Annotated[Settings, Depends(get_settings)],
+    model: Annotated[Model, Depends(get_model)], db_path: Annotated[Path, Depends(get_database)],
+):
+    return await run_model_request(http_request, lambda: evaluate_interview(model, settings, request, db_path), 50)
 
 
 @app.post("/v1/transcriptions")

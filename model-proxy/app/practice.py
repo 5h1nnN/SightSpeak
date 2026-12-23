@@ -15,11 +15,12 @@ from app.errors import ErrorCode, ServiceError
 from app.inflections import evidence_has_form, match_forms
 from app.model_client import Model, validated_completion
 from app.prompts import prompt
-from app.schemas import Assessment, AssessmentRequest, Contract, Goal, Level, Observation, SceneTask, SceneVocabulary
+from app.schemas import Assessment, AssessmentRequest, Contract, Goal, InterviewFeedback, InterviewRequest, Level, Observation, SceneTask, SceneVocabulary
 from app.task_identity import bind_task, is_bound_task
 from app.vocabulary import DATABASE, VERSION, WordEntry, lookup_words, search_vocabulary, sense_pos
 
 log = logging.getLogger("uvicorn.error")
+OVERALL_QUESTION = "What can you see in this picture?"
 ShortText = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=500)]
 QueryText = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=80)]
 
@@ -55,7 +56,6 @@ class VocabularyDraft(Contract):
 
 class TaskDraft(Contract):
     title: ShortText
-    prompt: ShortText
     goals: list[GoalDraft] = Field(min_length=3, max_length=3)
     vocabulary: list[VocabularyDraft] = Field(max_length=5)
 
@@ -75,6 +75,11 @@ def build_scene(payload: dict, observations: list[Observation], candidates: list
     words_by_id = {word.id: word for word in candidates}
     if len({goal.reference.casefold() for goal in draft.goals}) != 3 or len({goal.hint.casefold() for goal in draft.goals}) != 3:
         raise ValueError("Use three distinct content goals")
+    questions = [OVERALL_QUESTION, *[goal.hint for goal in draft.goals[1:]]]
+    if len({question.casefold() for question in questions}) != 3 or any(
+        not question.endswith("?") or question.count("?") != 1 for question in questions
+    ):
+        raise ValueError("Use one overall question and two distinct single detail questions")
     if any(not valid_observation_ids(goal.observationIds, observed_ids) for goal in draft.goals):
         raise ValueError("Goal observation IDs must cite known observations exactly once")
     if len({word.wordId for word in draft.vocabulary}) != len(draft.vocabulary):
@@ -99,8 +104,8 @@ def build_scene(payload: dict, observations: list[Observation], candidates: list
             collocation=selected.collocation, example=selected.example,
         ))
     return SceneTask(
-        id="unbound", level=level, vocabularyVersion=VERSION, title=draft.title, prompt=draft.prompt,
-        observations=observations, goals=[Goal(id=f"g{i}", hint=goal.hint, reference=goal.reference)
+        id="unbound", level=level, vocabularyVersion=VERSION, title=draft.title, prompt=OVERALL_QUESTION,
+        observations=observations, goals=[Goal(id=f"g{i}", hint=OVERALL_QUESTION if i == 1 else goal.hint, reference=goal.reference)
                                          for i, goal in enumerate(draft.goals, start=1)], vocabulary=vocabulary,
     )
 
@@ -164,13 +169,11 @@ def validate_assessment(payload: dict, task: SceneTask, transcript: str, words: 
     return result
 
 
-async def evaluate_answer(model: Model, settings: Settings, request: AssessmentRequest,
-                          db_path: Path = DATABASE) -> Assessment:
-    start = time.monotonic()
-    task, transcript = request.task, request.transcript
+async def assessment_context(task: SceneTask, transcript: str, session_id: UUID, settings: Settings,
+                             db_path: Path) -> tuple[dict[str, WordEntry], list[dict]]:
     entries = await asyncio.to_thread(lookup_words, [word.wordId for word in task.vocabulary],
                                       task.level, task.vocabularyVersion, db_path)
-    if not is_bound_task(task, request.sessionId, settings.api_key):
+    if not is_bound_task(task, session_id, settings.api_key):
         raise ServiceError(ErrorCode.INVALID_INPUT, "练习任务已改变或不属于当前会话，请重新生成任务。")
     if set(entries) != {word.wordId for word in task.vocabulary}:
         raise ServiceError(ErrorCode.INVALID_INPUT, "任务词汇与当前词库不匹配，请重新生成任务。")
@@ -182,6 +185,14 @@ async def evaluate_answer(model: Model, settings: Settings, request: AssessmentR
             raise ServiceError(ErrorCode.INVALID_INPUT, "任务词汇与词库原始数据不一致。")
         word_context.append({**word.model_dump(mode="json"), "allowedForms": entry.accepted_forms,
                              "matchedForms": match_forms(transcript, entry.accepted_forms)})
+    return entries, word_context
+
+
+async def evaluate_answer(model: Model, settings: Settings, request: AssessmentRequest,
+                          db_path: Path = DATABASE) -> Assessment:
+    start = time.monotonic()
+    task, transcript = request.task, request.transcript
+    entries, word_context = await assessment_context(task, transcript, request.sessionId, settings, db_path)
     context = {
         "level": task.level.value, "round": request.round, "prompt": task.prompt,
         "observations": [observation.model_dump() for observation in task.observations],
@@ -194,5 +205,40 @@ async def evaluate_answer(model: Model, settings: Settings, request: AssessmentR
     ], lambda payload: validate_assessment(payload, task, transcript, entries), "assessment")
     log.info("Assessment completed session=%s request=%s round=%s version=%s wordStatuses=%s seconds=%.2f",
              request.sessionId, request.requestId, request.round, task.vocabularyVersion,
+             {item.wordId: item.status for item in result.vocabularyResults}, time.monotonic() - start)
+    return result
+
+
+def validate_interview(payload: dict, request: InterviewRequest, words: dict[str, WordEntry]) -> InterviewFeedback:
+    result = InterviewFeedback.model_validate(payload)
+    if not result.summary.strip() or not result.exampleAnswer.strip():
+        raise ValueError("Provide a concise summary and a complete example answer")
+    diagnostic = result.diagnostic()
+    validate_assessment(diagnostic.model_dump(), request.task, request.transcript, words)
+    evidence = [item.evidence for item in [*result.goalResults, *result.vocabularyResults] if item.evidence is not None]
+    evidence += [item.original for item in result.suggestions]
+    if any(not any(text in answer.transcript for answer in request.answers) for text in evidence):
+        raise ValueError("Evidence must be an exact substring of one confirmed answer")
+    return result
+
+
+async def evaluate_interview(model: Model, settings: Settings, request: InterviewRequest,
+                             db_path: Path = DATABASE) -> InterviewFeedback:
+    start = time.monotonic()
+    task = request.task
+    entries, word_context = await assessment_context(task, request.transcript, request.sessionId, settings, db_path)
+    context = {
+        "level": task.level.value,
+        "observations": [observation.model_dump() for observation in task.observations],
+        "goals": [goal.model_dump() for goal in task.goals],
+        "vocabulary": word_context,
+        "answers": [answer.model_dump() for answer in request.answers],
+    }
+    result = await validated_completion(model, [
+        {"role": "system", "content": prompt("interview")},
+        {"role": "user", "content": json.dumps(context, ensure_ascii=False)},
+    ], lambda payload: validate_interview(payload, request, entries), "interview")
+    log.info("Interview completed session=%s request=%s version=%s wordStatuses=%s seconds=%.2f",
+             request.sessionId, request.requestId, task.vocabularyVersion,
              {item.wordId: item.status for item in result.vocabularyResults}, time.monotonic() - start)
     return result

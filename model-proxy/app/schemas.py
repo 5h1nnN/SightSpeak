@@ -119,6 +119,47 @@ class AssessmentRequest(Contract):
         return value
 
 
+class InterviewAnswer(Contract):
+    questionId: str
+    transcript: str = Field(min_length=1, max_length=4000)
+
+    @field_validator("transcript")
+    @classmethod
+    def nonblank(cls, value: str) -> str:
+        if not value.strip():
+            raise ValueError("Confirmed answer must not be blank")
+        return value
+
+
+class InterviewRequest(Contract):
+    sessionId: UUID
+    requestId: UUID
+    task: SceneTask
+    answers: list[InterviewAnswer] = Field(min_length=3, max_length=3)
+
+    @model_validator(mode="after")
+    def ordered_answers(self):
+        if [a.questionId for a in self.answers] != [g.id for g in self.task.goals]:
+            raise ValueError("Answer each fixed question once, in order")
+        return self
+
+    @property
+    def transcript(self) -> str:
+        return "\n---\n".join(answer.transcript for answer in self.answers)
+
+
+class InterviewFeedback(Contract):
+    goalResults: list[GoalResult]
+    vocabularyResults: list[VocabularyResult]
+    suggestions: list[LanguageSuggestion] = Field(max_length=2)
+    summary: str = Field(min_length=1, max_length=500)
+    exampleAnswer: str = Field(min_length=1, max_length=1600)
+
+    def diagnostic(self) -> Assessment:
+        return Assessment(goalResults=self.goalResults, vocabularyResults=self.vocabularyResults,
+                          suggestions=self.suggestions, retryPrompt=self.summary)
+
+
 class APIError(Contract):
     code: str
     message: str

@@ -20,7 +20,7 @@ from app.vocabulary import build_database, VERSION
 VISION = {"suitable": True, "reason": None,
           "observations": ["People are walking along a path.", "The path crosses a meadow.", "Hills are visible in the distance."],
           "queryTerms": ["pedestrian", "path", "meadow", "distance"]}
-DRAFT = {"title": "A park", "prompt": "Describe the outdoor scene.", "goals": [
+DRAFT = {"title": "A park", "goals": [
     {"hint": "What are the people doing?", "reference": "People are walking along a path.", "observationIds": ["o1"]},
     {"hint": "What is around the path?", "reference": "The path crosses a meadow.", "observationIds": ["o2"]},
     {"hint": "What is in the distance?", "reference": "Hills are visible in the distance.", "observationIds": ["o3"]},
@@ -115,6 +115,29 @@ class APITests(unittest.TestCase):
         self.assertEqual(len(self.model.calls), 3)
         self.set_model([FEEDBACK])
         self.assertEqual(self.assess(task, round=2).status_code, 200)
+
+    def test_three_question_interview_evaluates_all_answers_once(self):
+        task = self.scene().json()
+        self.assertEqual(task["goals"][0]["hint"], "What can you see in this picture?")
+        feedback = deepcopy(FEEDBACK)
+        feedback.pop("retryPrompt")
+        feedback["summary"] = "你描述了行人，可以补充草地与远处的小山。"
+        feedback["exampleAnswer"] = "Pedestrians walk along a path across a meadow. Hills are in the distance."
+        self.set_model([feedback])
+        answers = [
+            {"questionId": "g1", "transcript": "People walk along a path."},
+            {"questionId": "g2", "transcript": "It is outdoors."},
+            {"questionId": "g3", "transcript": "The distance is a bicycle."},
+        ]
+        payload = {"sessionId": self.session, "requestId": str(uuid4()), "task": task, "answers": answers}
+        result = self.client.post("/v1/interviews", json=payload)
+        self.assertEqual(result.status_code, 200, result.text)
+        self.assertIn("exampleAnswer", result.json())
+        self.assertEqual(len(self.model.calls), 1)
+        payload["answers"] = answers[:2]
+        self.assert_error(self.client.post("/v1/interviews", json=payload), 422, "INVALID_INPUT")
+        payload["answers"] = [answers[1], answers[0], answers[2]]
+        self.assert_error(self.client.post("/v1/interviews", json=payload), 422, "INVALID_INPUT")
 
     def test_grade_filter_rejects_model_selected_ineligible_id_then_recovers(self):
         cet4_draft = deepcopy(DRAFT)
