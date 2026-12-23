@@ -1,0 +1,215 @@
+{
+  "source": "isolated UI test store, public scenario samples, real Tongji model",
+  "practiceCount": 2,
+  "roundCount": 3,
+  "focusWordCount": 9,
+  "practices": [
+    {
+      "sessionId": "955a1b48-20ee-4f8f-9723-4212f2b2cea1",
+      "title": "A Study Desk by a Plain Wall",
+      "level": "CET4",
+      "version": "ecdict-wordtyper-2.0.0-b5790ca",
+      "thumbnailBytes": 11742,
+      "targetWordIds": [
+        "cet:wooden",
+        "cet:lamp",
+        "cet:stack",
+        "cet:document",
+        "cet:cable"
+      ],
+      "rounds": [
+        {
+          "round": 1,
+          "requestId": "05535f1e-d5fa-4e5a-9f53-2523954b2978",
+          "seconds": 13.43,
+          "coverage": "0/3",
+          "correctWords": "0/5",
+          "wordStatuses": {
+            "cet:wooden": "missing",
+            "cet:lamp": "missing",
+            "cet:stack": "missing",
+            "cet:document": "missing",
+            "cet:cable": "missing"
+          }
+        }
+      ],
+      "sceneRequestId": "7e43f77b-bd73-4592-9688-bdc74f630372",
+      "sceneSeconds": 19.92,
+      "candidateIds": [
+        "cet:cable",
+        "cet:cord",
+        "cet:document",
+        "cet:keyboard",
+        "cet:lamp",
+        "cet:notebook",
+        "cet:pile",
+        "cet:screen",
+        "cet:stack",
+        "cet:wooden",
+        "cet:roll",
+        "cet:device",
+        "cet:volume",
+        "cet:file"
+      ]
+    },
+    {
+      "sessionId": "67a4ece4-6519-4fdb-80dc-991a948383c2",
+      "title": "Walkers on a Grassy Park Field",
+      "level": "CET6",
+      "version": "ecdict-wordtyper-2.0.0-b5790ca",
+      "thumbnailBytes": 19145,
+      "targetWordIds": [
+        "cet:meadow",
+        "cet:path",
+        "cet:pedestrian",
+        "cet:stroll",
+        "cet:horizon"
+      ],
+      "rounds": [
+        {
+          "round": 1,
+          "requestId": "56e5aec4-a8a9-4779-bdd0-18448cf9ccad",
+          "seconds": 9.97,
+          "coverage": "1/3",
+          "correctWords": "1/5",
+          "wordStatuses": {
+            "cet:meadow": "missing",
+            "cet:path": "used",
+            "cet:pedestrian": "equivalent",
+            "cet:stroll": "missing",
+            "cet:horizon": "missing"
+          }
+        },
+        {
+          "round": 2,
+          "requestId": "8924e587-a7c7-4a09-a1fd-82ccf1b8bde3",
+          "seconds": 11.08,
+          "coverage": "3/3",
+          "correctWords": "5/5",
+          "wordStatuses": {
+            "cet:meadow": "used",
+            "cet:path": "used",
+            "cet:pedestrian": "used",
+            "cet:stroll": "used",
+            "cet:horizon": "used"
+          }
+        }
+      ],
+      "sceneRequestId": "5f178e48-32a4-4ca8-8b0b-21f3fd18e608",
+      "sceneSeconds": 13.16,
+      "candidateIds": [
+        "cet:landscape",
+        "cet:pedestrian",
+        "cet:stroll",
+        "cet:bench",
+        "cet:horizon",
+        "cet:kite",
+        "cet:meadow",
+        "cet:outdoor",
+        "cet:path",
+        "cet:pavement",
+        "cet:rock",
+        "cet:slope",
+        "cet:picnic",
+        "cet:space"
+      ]
+    }
+  ],
+  "focusWords": [
+    {
+      "wordId": "cet:cable",
+      "status": "missing",
+      "version": "ecdict-wordtyper-2.0.0-b5790ca",
+      "levels": [
+        "CET4",
+        "CET6"
+      ],
+      "meaningZh": "电缆"
+    },
+    {
+      "wordId": "cet:document",
+      "status": "missing",
+      "version": "ecdict-wordtyper-2.0.0-b5790ca",
+      "levels": [
+        "CET4",
+        "CET6"
+      ],
+      "meaningZh": "文件"
+    },
+    {
+      "wordId": "cet:horizon",
+      "status": "used",
+      "version": "ecdict-wordtyper-2.0.0-b5790ca",
+      "levels": [
+        "CET4",
+        "CET6"
+      ],
+      "meaningZh": "地平线"
+    },
+    {
+      "wordId": "cet:lamp",
+      "status": "missing",
+      "version": "ecdict-wordtyper-2.0.0-b5790ca",
+      "levels": [
+        "CET4",
+        "CET6"
+      ],
+      "meaningZh": "灯"
+    },
+    {
+      "wordId": "cet:meadow",
+      "status": "used",
+      "version": "ecdict-wordtyper-2.0.0-b5790ca",
+      "levels": [
+        "CET4",
+        "CET6"
+      ],
+      "meaningZh": "草地, 牧场"
+    },
+    {
+      "wordId": "cet:pedestrian",
+      "status": "used",
+      "version": "ecdict-wordtyper-2.0.0-b5790ca",
+      "levels": [
+        "CET6"
+      ],
+      "meaningZh": "行人"
+    },
+    {
+      "wordId": "cet:stack",
+      "status": "missing",
+      "version": "ecdict-wordtyper-2.0.0-b5790ca",
+      "levels": [
+        "CET4",
+        "CET6"
+      ],
+      "meaningZh": "堆"
+    },
+    {
+      "wordId": "cet:stroll",
+      "status": "used",
+      "version": "ecdict-wordtyper-2.0.0-b5790ca",
+      "levels": [
+        "CET6"
+      ],
+      "meaningZh": "闲逛, 漫步"
+    },
+    {
+      "wordId": "cet:wooden",
+      "status": "missing",
+      "version": "ecdict-wordtyper-2.0.0-b5790ca",
+      "levels": [
+        "CET4",
+        "CET6"
+      ],
+      "meaningZh": "木制的"
+    }
+  ],
+  "sourceVocabularyVerified": true,
+  "offlineAfterDeletion": {
+    "practiceCount": 0,
+    "roundCount": 0,
+    "focusWordCount": 0,
+    "temporaryRecordings": 0
+  }
+}
