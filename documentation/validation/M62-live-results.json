@@ -1,0 +1,78 @@
+{
+  "recordCount": 3,
+  "roundCount": 9,
+  "focusWordCount": 3,
+  "practices": [
+    {
+      "sessionId": "b8149eda-9720-4526-8250-d617cd44070c",
+      "level": "CET6",
+      "title": "Walkers on a Grassy Park Field",
+      "questions": [
+        "What can you see in this picture?",
+        "What are some of the people out here doing?",
+        "What is standing near the path in the middle of the field?"
+      ],
+      "coverage": "2/3",
+      "wordUse": "3/5",
+      "wordStatuses": {
+        "cet:meadow": "used",
+        "cet:path": "used",
+        "cet:stroll": "used",
+        "cet:portable": "missing",
+        "cet:horizon": "missing"
+      },
+      "sceneSeconds": 19.62,
+      "feedbackSeconds": 19.36,
+      "sceneRequestId": "6741cd51-d6e9-412b-945d-31b04ec992f6",
+      "feedbackRequestId": "b235c48c-8e8e-4a23-a245-5bf17e1e83e0",
+      "vocabularyVersion": "ecdict-wordtyper-2.0.0-b5790ca"
+    },
+    {
+      "sessionId": "8e1da849-4ba4-41e5-9060-3094ad6e0b2a",
+      "level": "CET4",
+      "title": "A Wooden Desk Workspace",
+      "questions": [
+        "What can you see in this picture?",
+        "What is standing on the left side of the desk?",
+        "What is at the far right edge of the desk?"
+      ],
+      "coverage": "2/3",
+      "wordUse": "5/5",
+      "wordStatuses": {
+        "cet:wooden": "used",
+        "cet:screen": "used",
+        "cet:lamp": "used",
+        "cet:stack": "used",
+        "cet:document": "used"
+      },
+      "sceneSeconds": 30.0,
+      "feedbackSeconds": 25.93,
+      "sceneRequestId": "474bfb3c-133f-4bdb-8c73-797b45290157",
+      "feedbackRequestId": "bcaab2f7-b8aa-4f16-92a3-3ecbe6b07535",
+      "vocabularyVersion": "ecdict-wordtyper-2.0.0-b5790ca"
+    },
+    {
+      "sessionId": "f047a7bd-fb6d-46e4-b3a8-63b85bd72bee",
+      "level": "CET6",
+      "title": "Rice and a Vegetable Dish on a Table",
+      "questions": [
+        "What can you see in this picture?",
+        "What is served behind the rice?",
+        "What is the person wearing?"
+      ],
+      "coverage": "3/3",
+      "wordUse": "3/4",
+      "wordStatuses": {
+        "cet:portion": "used",
+        "cet:slice": "used",
+        "cet:ingredient": "missing",
+        "cet:pattern": "used"
+      },
+      "sceneSeconds": 18.24,
+      "feedbackSeconds": 21.65,
+      "sceneRequestId": "f1e1245a-e924-49bb-b4ed-323a379d3213",
+      "feedbackRequestId": "20978be5-f58b-4bf4-844d-ad41e33fd7a0",
+      "vocabularyVersion": "ecdict-wordtyper-2.0.0-b5790ca"
+    }
+  ]
+}
