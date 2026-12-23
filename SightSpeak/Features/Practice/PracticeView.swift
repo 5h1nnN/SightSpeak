@@ -22,6 +22,8 @@ struct ImageConfirmationView: View {
                     Text("照片已准备好").font(.headline)
                     Text("AI 将分析当前照片，并从对应等级的词库中寻找相关词汇。")
                         .foregroundStyle(Color.muted)
+                    Text("获得有效评价后，场景缩略图、确认的回答与反馈会自动保存在本机，并积累重点单词。可在首页管理和删除。")
+                        .font(.caption).foregroundStyle(Color.muted)
                     if model.generatingScene {
                         HStack {
                             ProgressView().tint(Color.forest)

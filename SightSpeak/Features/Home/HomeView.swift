@@ -53,6 +53,7 @@ struct HomeView: View {
                     }
                 }
                 ScenePhotoControls(model: model, replacing: false)
+                LearningLibraryLinks(library: model.library)
                 VStack(alignment: .leading, spacing: 14) {
                     HStack {
                         Text("内置场景").font(.headline)

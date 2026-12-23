@@ -87,6 +87,11 @@ final class LearningPersistenceTests: XCTestCase {
         XCTAssertTrue(store.history.isEmpty)
         failSave = false
         try store.save(firstSnapshot)
+        failSave = true
+        XCTAssertThrowsError(try store.save(secondSnapshot))
+        XCTAssertEqual(store.history.first?.rounds.count, 1)
+        XCTAssertTrue(store.focusWords.allSatisfy { $0.status == .missing })
+        failSave = false
         try store.save(secondSnapshot)
         XCTAssertEqual(store.history.first?.rounds.count, 2)
     }
@@ -122,16 +127,22 @@ final class LearningPersistenceTests: XCTestCase {
         try store.save(snapshot)
         XCTAssertFalse(store.isFocused("cet:landscape"), "A repeated accepted event must not undo a removal")
 
-        let secondSession = PracticeSession(task: scenario.task, mode: .live)
+        let updatedTask = SceneTask(id: scenario.task.id, level: scenario.task.level,
+                                    vocabularyVersion: "test-v2", title: scenario.task.title,
+                                    prompt: scenario.task.prompt, observations: scenario.task.observations,
+                                    goals: scenario.task.goals, vocabulary: scenario.task.vocabulary)
+        let secondSession = PracticeSession(task: updatedTask, mode: .live)
         try store.save(AcceptedLearningRound(session: secondSession,
             attempt: Attempt(round: 1, transcript: first.transcript, assessment: first.assessment), thumbnail: nil))
         XCTAssertEqual(store.focusWords.count, 4)
         XCTAssertEqual(store.history.count, 2)
         XCTAssertEqual(store.focusWords.first { $0.id == "cet:landscape" }?.status, .missing)
+        XCTAssertEqual(store.focusWords.first { $0.id == "cet:landscape" }?.vocabularyVersion, "test-v2")
+        XCTAssertEqual(store.history.first { $0.id == session.id }?.task.vocabularyVersion, scenario.task.vocabularyVersion)
         try store.clearFocusWords()
         XCTAssertTrue(store.focusWords.isEmpty)
         XCTAssertEqual(store.history.count, 2)
-        XCTAssertEqual(store.history.first?.task, scenario.task)
+        XCTAssertEqual(store.history.first { $0.id == session.id }?.task, scenario.task)
         try store.clearHistory()
         XCTAssertTrue(store.history.isEmpty)
     }

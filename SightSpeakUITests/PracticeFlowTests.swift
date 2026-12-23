@@ -2,7 +2,7 @@ import XCTest
 
 final class PracticeFlowTests: XCTestCase {
     func testCET6TwoRoundDemo() throws {
-        let app = XCUIApplication()
+        let app = makeApp()
         continueAfterFailure = false
         app.launch()
         XCTAssertTrue(app.buttons["level-CET6"].waitForExistence(timeout: 10))
@@ -26,7 +26,7 @@ final class PracticeFlowTests: XCTestCase {
     }
 
     func testImportedPhotoPreview() throws {
-        let app = XCUIApplication()
+        let app = makeApp()
         continueAfterFailure = false
         app.launch()
         tap(app.buttons["choose-photo"], in: app)
@@ -45,7 +45,7 @@ final class PracticeFlowTests: XCTestCase {
     }
 
     func testLiveTaskFromTwoImportedPhotos() throws {
-        let app = XCUIApplication()
+        let app = makeApp()
         continueAfterFailure = false
         app.launch()
         for (level, chineseDate, englishDate) in [
@@ -80,7 +80,7 @@ final class PracticeFlowTests: XCTestCase {
     }
 
     func testLiveTwoRoundPracticeFromThreePhotos() throws {
-        let app = XCUIApplication()
+        let app = makeApp()
         continueAfterFailure = false
         app.launch()
         let cases = [
@@ -217,7 +217,7 @@ final class PracticeFlowTests: XCTestCase {
     }
 
     func testCancelLiveGenerationAndReplacePhoto() throws {
-        let app = XCUIApplication()
+        let app = makeApp()
         continueAfterFailure = false
         app.launch()
         tap(app.buttons["start-live-sample"], in: app)
@@ -242,7 +242,7 @@ final class PracticeFlowTests: XCTestCase {
     }
 
     func testAdaptiveLayoutAndLongAnswer() throws {
-        let app = XCUIApplication()
+        let app = makeApp()
         continueAfterFailure = false
         app.launch()
         tap(app.buttons["level-CET6"], in: app)
@@ -282,7 +282,7 @@ final class PracticeFlowTests: XCTestCase {
     }
 
     func testFeedbackDetailsAreExpandable() throws {
-        let app = XCUIApplication()
+        let app = makeApp()
         continueAfterFailure = false
         app.launch()
         tap(app.buttons["level-CET6"], in: app)
@@ -306,7 +306,7 @@ final class PracticeFlowTests: XCTestCase {
     }
 
     func testMediaPermissionRecovery() throws {
-        let app = XCUIApplication()
+        let app = makeApp()
         continueAfterFailure = false
         app.launch()
         addUIInterruptionMonitor(withDescription: "Deny media permission") { alert in
@@ -360,7 +360,7 @@ final class PracticeFlowTests: XCTestCase {
            (response as? HTTPURLResponse)?.statusCode == 200 {
             throw XCTSkip("Run this test separately with the local model proxy stopped.")
         }
-        let app = XCUIApplication()
+        let app = makeApp()
         continueAfterFailure = false
         app.launch()
         tap(app.buttons["start-live-sample"], in: app)
@@ -380,7 +380,7 @@ final class PracticeFlowTests: XCTestCase {
     }
 
     func testCameraPermissionFallback() throws {
-        let app = XCUIApplication()
+        let app = makeApp()
         continueAfterFailure = false
         app.launch()
         tap(app.buttons["start-live-sample"], in: app)
@@ -416,7 +416,7 @@ final class PracticeFlowTests: XCTestCase {
     }
 
     func testCameraEntryReturnsToPreviewWhenCancelled() throws {
-        let app = XCUIApplication()
+        let app = makeApp()
         continueAfterFailure = false
         app.launch()
         tap(app.buttons["start-live-sample"], in: app)
@@ -458,7 +458,7 @@ final class PracticeFlowTests: XCTestCase {
     }
 
     func testSpeechSampleReturnsTranscriptOrDisplaysRecovery() throws {
-        let app = XCUIApplication()
+        let app = makeApp()
         continueAfterFailure = false
         app.launch()
         addUIInterruptionMonitor(withDescription: "Speech permission") { alert in
@@ -480,6 +480,251 @@ final class PracticeFlowTests: XCTestCase {
         XCTAssertTrue(finished.waitForExistence(timeout: 30))
         print("SPEECH_RESULT: \(finished.label)")
         capture(app, named: "SightSpeak-speech-result")
+    }
+
+
+    private let libraryTestID = "15F805B5-0A49-4063-8332-5682B79B6A71"
+
+    private func makeApp(persistedLibrary: Bool = false) -> XCUIApplication {
+        let app = XCUIApplication()
+        if persistedLibrary {
+            app.launchEnvironment["SIGHTSPEAK_LIBRARY_TEST_ID"] = libraryTestID
+        } else {
+            app.launchEnvironment["SIGHTSPEAK_LIBRARY_MEMORY"] = "1"
+        }
+        return app
+    }
+
+    func testLibraryEmptyAndDemoIsolation() throws {
+        let app = makeApp()
+        continueAfterFailure = false
+        app.launch()
+        tap(app.buttons["history-entry"], in: app)
+        XCTAssertTrue(app.navigationBars["练习历史"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["history-count"].label.contains("0"))
+        capture(app, named: "M61-empty-history")
+        back(from: "练习历史", in: app)
+        tap(app.buttons["focus-entry"], in: app)
+        XCTAssertTrue(app.navigationBars["重点单词"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["focus-count"].label.contains("0"))
+        capture(app, named: "M61-empty-focus")
+        back(from: "重点单词", in: app)
+        tap(app.buttons["start-demo"], in: app)
+        tap(app.buttons["begin-practice"], in: app)
+        tap(app.buttons["sample-answer-1"], in: app)
+        tap(app.buttons["submit-answer"], in: app)
+        XCTAssertTrue(app.navigationBars["练习反馈"].waitForExistence(timeout: 5))
+        XCTAssertFalse(app.staticTexts["learning-saved"].exists)
+        tap(app.buttons["retry-practice"], in: app)
+        tap(app.buttons["sample-answer-2"], in: app)
+        tap(app.buttons["submit-answer"], in: app)
+        tap(app.buttons["finish-practice"], in: app)
+        tap(app.buttons["history-entry"], in: app)
+        XCTAssertTrue(app.staticTexts["history-count"].label.contains("0"))
+        back(from: "练习历史", in: app)
+        tap(app.buttons["focus-entry"], in: app)
+        XCTAssertTrue(app.staticTexts["focus-count"].label.contains("0"))
+    }
+
+    func testLiveHistoryAndFocusPersistAfterRelaunch() throws {
+        let app = makeApp(persistedLibrary: true)
+        continueAfterFailure = false
+        app.launch()
+        // This fixed, isolated test store may contain data from a previous run.
+        tap(app.buttons["history-entry"], in: app)
+        if app.buttons["clear-history"].isEnabled {
+            tap(app.buttons["clear-history"], in: app)
+            tap(app.buttons["清空练习历史"], in: app)
+        }
+        XCTAssertTrue(app.staticTexts["history-count"].label.contains("0"))
+        back(from: "练习历史", in: app)
+        tap(app.buttons["focus-entry"], in: app)
+        if app.buttons["clear-focus"].isEnabled {
+            tap(app.buttons["clear-focus"], in: app)
+            tap(app.buttons["清空重点单词"], in: app)
+        }
+        back(from: "重点单词", in: app)
+        app.swipeDown()
+
+        tap(app.buttons["level-CET4"], in: app)
+        chooseLibraryPhoto(chineseDate: "2016年4月12日", englishDate: "Apr 12, 2016", in: app)
+        XCTAssertTrue(generateLiveTask(in: app, level: "CET4"))
+        let studyTitle = app.staticTexts["scene-task-title"].label
+        tap(app.buttons["hint-0"], in: app)
+        let studyAnswer = "There is a computer on a table."
+        enterAnswer(studyAnswer, in: app)
+        XCTAssertTrue(evaluateAnswer(in: app, destination: "练习反馈", sample: "M61-study", round: 1))
+        let studyCoverage = app.staticTexts["first-coverage-value"].label
+        let studyVocabulary = app.staticTexts["first-vocabulary-value"].label
+        XCTAssertTrue(app.staticTexts["learning-saved"].exists)
+        let focusButton = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", "focus-word-")).firstMatch
+        XCTAssertTrue(focusButton.exists)
+        let previousLabel = focusButton.label
+        tap(focusButton, in: app)
+        XCTAssertNotEqual(focusButton.label, previousLabel)
+        tap(focusButton, in: app)
+        XCTAssertEqual(focusButton.label, previousLabel)
+        capture(app, named: "M61-focus-feedback")
+        tap(app.buttons["exit-practice"], in: app)
+        app.terminate()
+        app.launch()
+        tap(app.buttons["history-entry"], in: app)
+        XCTAssertEqual(app.staticTexts["history-count"].label, "1 条练习")
+        let first = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", "history-row-")).firstMatch
+        tap(first, in: app)
+        XCTAssertEqual(app.staticTexts["history-task-title"].label, studyTitle)
+        XCTAssertEqual(app.staticTexts["history-coverage"].label, studyCoverage)
+        XCTAssertEqual(app.staticTexts["history-vocabulary"].label, studyVocabulary)
+        XCTAssertEqual(app.staticTexts["history-transcript-1"].label, studyAnswer)
+        XCTAssertFalse(app.staticTexts["history-transcript-2"].exists)
+        capture(app, named: "M61-partial-history")
+        print("M61_PARTIAL study title=\(studyTitle) coverage=\(studyCoverage) vocabulary=\(studyVocabulary)")
+        back(from: "历史详情", in: app)
+        back(from: "练习历史", in: app)
+        app.swipeDown()
+
+        tap(app.buttons["level-CET6"], in: app)
+        chooseLibraryPhoto(chineseDate: "2012年1月29日", englishDate: "Jan 29, 2012", in: app)
+        XCTAssertTrue(generateLiveTask(in: app, level: "CET6"))
+        let parkTitle = app.staticTexts["scene-task-title"].label
+        let firstAnswer = "People are walking along a path."
+        enterAnswer(firstAnswer, in: app)
+        XCTAssertTrue(evaluateAnswer(in: app, destination: "练习反馈", sample: "M61-park", round: 1))
+        XCTAssertTrue(app.staticTexts["learning-saved"].exists)
+        tap(app.buttons["retry-practice"], in: app)
+        let secondAnswer = "Several pedestrians are strolling along the paved path. A wide meadow has green and dry brown grass. Low hills and a tree are near the hazy horizon. Some people walk their dogs, and a picnic table with benches stands near the edge of the grass."
+        enterAnswer(secondAnswer, in: app)
+        XCTAssertTrue(evaluateAnswer(in: app, destination: "练习结果", sample: "M61-park", round: 2))
+        XCTAssertTrue(app.staticTexts["learning-saved"].exists)
+        let parkCoverage = app.staticTexts["coverage-metric"].label
+        let parkVocabulary = app.staticTexts["vocabulary-metric"].label
+        capture(app, named: "M61-live-result")
+        tap(app.buttons["finish-practice"], in: app)
+        app.terminate()
+        app.launch()
+        tap(app.buttons["history-entry"], in: app)
+        XCTAssertEqual(app.staticTexts["history-count"].label, "2 条练习")
+        capture(app, named: "M61-history-list")
+        let latest = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", "history-row-")).firstMatch
+        tap(latest, in: app)
+        XCTAssertEqual(app.staticTexts["history-task-title"].label, parkTitle)
+        XCTAssertEqual(app.staticTexts["history-coverage"].label, parkCoverage)
+        XCTAssertEqual(app.staticTexts["history-vocabulary"].label, parkVocabulary)
+        XCTAssertEqual(app.staticTexts["history-transcript-1"].label, firstAnswer)
+        XCTAssertEqual(app.staticTexts["history-transcript-2"].label, secondAnswer)
+        capture(app, named: "M61-complete-history")
+        print("M61_COMPLETE park title=\(parkTitle) coverage=\(parkCoverage) vocabulary=\(parkVocabulary)")
+        back(from: "历史详情", in: app)
+        tap(app.buttons["history-round-filter"], in: app)
+        tap(app.buttons["已完成一轮"], in: app)
+        XCTAssertEqual(app.staticTexts["history-count"].label, "1 条练习")
+        back(from: "练习历史", in: app)
+        tap(app.buttons["focus-entry"], in: app)
+        XCTAssertNotEqual(app.staticTexts["focus-count"].label, "0 个单词")
+        capture(app, named: "M61-focus-list")
+        let item = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", "focus-row-")).firstMatch
+        tap(item, in: app)
+        capture(app, named: "M61-focus-detail")
+    }
+
+    /// Run after the online test with the actual local proxy stopped.
+    func testSavedLibraryOfflineAndIndependentDeletion() async throws {
+        let health = URLRequest(url: URL(string: "http://127.0.0.1:8000/health")!, timeoutInterval: 3)
+        if (try? await URLSession.shared.data(for: health)) != nil {
+            throw XCTSkip("Stop the local model proxy for this offline acceptance.")
+        }
+        let app = makeApp(persistedLibrary: true)
+        continueAfterFailure = false
+        app.launch()
+        tap(app.buttons["history-entry"], in: app)
+        XCTAssertEqual(app.staticTexts["history-count"].label, "2 条练习")
+        tap(app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", "history-row-")).firstMatch, in: app)
+        XCTAssertTrue(app.staticTexts["history-transcript-2"].exists)
+        capture(app, named: "M61-offline-history")
+        tap(app.buttons["delete-history"], in: app)
+        tap(app.buttons["删除练习记录"], in: app)
+        XCTAssertEqual(app.staticTexts["history-count"].label, "1 条练习")
+        back(from: "练习历史", in: app)
+        tap(app.buttons["focus-entry"], in: app)
+        let count = app.staticTexts["focus-count"].label
+        XCTAssertNotEqual(count, "0 个单词")
+        let row = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", "focus-row-")).firstMatch
+        let rowIdentifier = row.identifier
+        let lemma = rowIdentifier.components(separatedBy: ":").last ?? ""
+        XCTAssertFalse(lemma.isEmpty)
+        let search = app.searchFields.firstMatch
+        tap(search, in: app)
+        search.typeText(lemma)
+        XCTAssertTrue(row.waitForExistence(timeout: 5))
+        capture(app, named: "M61-offline-focus-search")
+        tap(row, in: app)
+        tap(app.buttons["remove-focus-word"], in: app)
+        tap(app.buttons["移除"], in: app)
+        XCTAssertFalse(app.buttons[rowIdentifier].exists)
+        let cancelSearch = app.buttons.matching(NSPredicate(format: "label == %@ OR label == %@", "Cancel", "取消")).firstMatch
+        if cancelSearch.exists && cancelSearch.isHittable { cancelSearch.tap() }
+        back(from: "重点单词", in: app)
+        tap(app.buttons["history-entry"], in: app)
+        XCTAssertEqual(app.staticTexts["history-count"].label, "1 条练习")
+        tap(app.buttons["clear-history"], in: app)
+        tap(app.buttons["清空练习历史"], in: app)
+        XCTAssertEqual(app.staticTexts["history-count"].label, "0 条练习")
+        back(from: "练习历史", in: app)
+        tap(app.buttons["focus-entry"], in: app)
+        if app.buttons["clear-focus"].isEnabled {
+            tap(app.buttons["clear-focus"], in: app)
+            tap(app.buttons["清空重点单词"], in: app)
+        }
+        app.terminate()
+        app.launch()
+        tap(app.buttons["history-entry"], in: app)
+        XCTAssertEqual(app.staticTexts["history-count"].label, "0 条练习")
+        back(from: "练习历史", in: app)
+        tap(app.buttons["focus-entry"], in: app)
+        XCTAssertEqual(app.staticTexts["focus-count"].label, "0 个单词")
+    }
+
+    /// Exercise the actual saved-record layout at the current simulator text size.
+    func testAdaptiveLearningLibrary() throws {
+        let app = makeApp()
+        continueAfterFailure = false
+        app.launch()
+        tap(app.buttons["start-live-sample"], in: app)
+        XCTAssertTrue(generateLiveTask(in: app, level: "CET4"))
+        enterAnswer("There is a wide park with people walking on a path under the sky.", in: app)
+        XCTAssertTrue(evaluateAnswer(in: app, destination: "练习反馈", sample: "M61-adaptive", round: 1))
+        XCTAssertTrue(app.staticTexts["learning-saved"].exists)
+        tap(app.buttons["exit-practice"], in: app)
+        tap(app.buttons["history-entry"], in: app)
+        XCTAssertEqual(app.staticTexts["history-count"].label, "1 条练习")
+        capture(app, named: "M61-adaptive-history-list")
+        tap(app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", "history-row-")).firstMatch, in: app)
+        XCTAssertTrue(app.staticTexts["history-coverage"].exists)
+        capture(app, named: "M61-adaptive-history-detail")
+        back(from: "历史详情", in: app)
+        back(from: "练习历史", in: app)
+        tap(app.buttons["focus-entry"], in: app)
+        XCTAssertNotEqual(app.staticTexts["focus-count"].label, "0 个单词")
+        capture(app, named: "M61-adaptive-focus-list")
+        tap(app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", "focus-row-")).firstMatch, in: app)
+        XCTAssertTrue(app.staticTexts["focus-detail-word"].exists)
+        capture(app, named: "M61-adaptive-focus-detail")
+    }
+
+    private func chooseLibraryPhoto(chineseDate: String, englishDate: String, in app: XCUIApplication) {
+        tap(app.buttons["choose-photo"], in: app)
+        let photo = app.images.matching(identifier: "PXGGridLayout-Info").matching(
+            NSPredicate(format: "label CONTAINS %@ OR label CONTAINS %@", chineseDate, englishDate)
+        ).firstMatch
+        XCTAssertTrue(photo.waitForExistence(timeout: 8))
+        photo.tap()
+        XCTAssertTrue(app.staticTexts["照片已准备好"].waitForExistence(timeout: 15))
+    }
+
+    private func back(from title: String, in app: XCUIApplication) {
+        let bar = app.navigationBars[title]
+        XCTAssertTrue(bar.waitForExistence(timeout: 5))
+        bar.buttons.firstMatch.tap()
     }
 
     private func generateLiveTask(in app: XCUIApplication, level: String) -> Bool {

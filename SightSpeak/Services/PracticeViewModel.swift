@@ -397,7 +397,10 @@ final class PracticeViewModel: ObservableObject {
         performExit(to: destination)
     }
 
-    func cancelUnsavedExit() { exitDestination = nil }
+    func cancelUnsavedExit() {
+        exitDestination = nil
+        confirmUnsavedExit = false
+    }
 
     private func performExit(to destination: ExitDestination) {
         exitDestination = nil
