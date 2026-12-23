@@ -2,7 +2,7 @@ import SwiftUI
 
 @main
 struct SightSpeakApp: App {
-    @StateObject private var model = PracticeViewModel()
+    @StateObject private var model = PracticeViewModel(library: LearningStore.appStore())
     @Environment(\.scenePhase) private var scenePhase
 
     var body: some Scene {

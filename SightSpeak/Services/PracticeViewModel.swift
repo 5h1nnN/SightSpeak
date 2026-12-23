@@ -30,6 +30,7 @@ final class PracticeViewModel: ObservableObject {
     @Published private(set) var scenario: DemoScenario?
 
     let audio = AudioPracticeService()
+    let library: LearningStore
     private let demoService = DemoPracticeService()
     private let sceneService: any SceneGenerating
     private let assessmentService: any AssessmentEvaluating
@@ -42,9 +43,11 @@ final class PracticeViewModel: ObservableObject {
     private var assessmentTask: Task<Void, Never>?
     private var retainedAudioFiles: Set<URL> = []
 
-    init(sceneService: any SceneGenerating = PracticeAPI(), assessmentService: any AssessmentEvaluating = PracticeAPI()) {
+    init(sceneService: any SceneGenerating = PracticeAPI(), assessmentService: any AssessmentEvaluating = PracticeAPI(),
+         library: LearningStore? = nil) {
         self.sceneService = sceneService
         self.assessmentService = assessmentService
+        self.library = library ?? LearningStore(inMemory: true)
     }
 
     private static let bundledSampleImage = Bundle.main.url(forResource: "park-walkway", withExtension: "jpg")
