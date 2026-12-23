@@ -22,6 +22,7 @@ final class LearningPersistenceTests: XCTestCase {
             try store.save(firstSnapshot)
             XCTAssertEqual(store.history.count, 1)
             XCTAssertEqual(store.history.first?.rounds.count, 1)
+            XCTAssertEqual(store.focusWords.count, 3)
         }
         session.practiceWordIds = [scenario.task.vocabulary[0].id]
         let second = scenario.answers[1]
@@ -42,8 +43,11 @@ final class LearningPersistenceTests: XCTestCase {
             XCTAssertEqual(record.rounds[0].revealedWordIds, firstAttempt.revealedWordIds)
             XCTAssertEqual(record.practiceWordIds, session.practiceWordIds)
             XCTAssertEqual(record.comparison?.secondWordCount, 4)
+            XCTAssertEqual(store.focusWords.count, 3)
+            XCTAssertTrue(store.focusWords.allSatisfy { $0.status == .used })
             try store.deletePractice(session.id)
             XCTAssertTrue(store.history.isEmpty)
+            XCTAssertEqual(store.focusWords.count, 3)
         }
         let container = try LearningStore.makeContainer(url: url)
         let context = ModelContext(container)
@@ -86,4 +90,62 @@ final class LearningPersistenceTests: XCTestCase {
         try store.save(secondSnapshot)
         XCTAssertEqual(store.history.first?.rounds.count, 2)
     }
+
+    func testFocusPoliciesDeduplicateAndPreserveHistoryIndependently() throws {
+        let scenario = try DemoPracticeService().scenario(level: .cet6)
+        let store = LearningStore(inMemory: true)
+        let first = scenario.answers[0]
+        let session = PracticeSession(task: scenario.task, mode: .live)
+        // Test storage policy using synthetic valid status/evidence combinations.
+        let results = first.assessment.vocabularyResults.map { value in
+            if value.wordId == "cet:landscape" {
+                return VocabularyResult(wordId: value.wordId, status: .misused,
+                                        evidence: first.transcript, hint: "检查场景用法")
+            }
+            if value.wordId == "cet:distance" {
+                return VocabularyResult(wordId: value.wordId, status: .uncertain,
+                                        evidence: nil, hint: "待确认")
+            }
+            return value
+        }
+        let assessment = Assessment(goalResults: first.assessment.goalResults, vocabularyResults: results,
+                                    suggestions: first.assessment.suggestions, retryPrompt: first.assessment.retryPrompt)
+        let snapshot = AcceptedLearningRound(session: session,
+            attempt: Attempt(round: 1, transcript: first.transcript, assessment: assessment), thumbnail: nil)
+        try store.save(snapshot)
+        XCTAssertEqual(Set(store.focusWords.map(\.id)), ["cet:pedestrian", "cet:landscape"])
+        try store.addWord("cet:path", from: snapshot)
+        try store.addWord("cet:distance", from: snapshot)
+        XCTAssertEqual(store.focusWords.count, 4)
+        XCTAssertEqual(store.focusWords.first { $0.id == "cet:distance" }?.status, .uncertain)
+        try store.removeWord("cet:landscape")
+        try store.save(snapshot)
+        XCTAssertFalse(store.isFocused("cet:landscape"), "A repeated accepted event must not undo a removal")
+
+        let secondSession = PracticeSession(task: scenario.task, mode: .live)
+        try store.save(AcceptedLearningRound(session: secondSession,
+            attempt: Attempt(round: 1, transcript: first.transcript, assessment: first.assessment), thumbnail: nil))
+        XCTAssertEqual(store.focusWords.count, 4)
+        XCTAssertEqual(store.history.count, 2)
+        XCTAssertEqual(store.focusWords.first { $0.id == "cet:landscape" }?.status, .missing)
+        try store.clearFocusWords()
+        XCTAssertTrue(store.focusWords.isEmpty)
+        XCTAssertEqual(store.history.count, 2)
+        XCTAssertEqual(store.history.first?.task, scenario.task)
+        try store.clearHistory()
+        XCTAssertTrue(store.history.isEmpty)
+    }
+
+    func testDemoNeverCreatesLearningData() throws {
+        let scenario = try DemoPracticeService().scenario(level: .cet4)
+        let store = LearningStore(inMemory: true)
+        let snapshot = AcceptedLearningRound(session: PracticeSession(task: scenario.task, mode: .demo),
+            attempt: Attempt(round: 1, transcript: scenario.answers[0].transcript,
+                             assessment: scenario.answers[0].assessment), thumbnail: nil)
+        try store.save(snapshot)
+        XCTAssertTrue(store.history.isEmpty)
+        XCTAssertTrue(store.focusWords.isEmpty)
+        XCTAssertThrowsError(try store.addWord(scenario.task.vocabulary[0].id, from: snapshot))
+    }
+
 }

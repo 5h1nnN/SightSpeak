@@ -12,6 +12,7 @@ struct FeedbackView: View {
                         StateBadge(label: "\(session.mode.label) · 第 1 轮反馈", color: .forest)
                             .accessibilityIdentifier("feedback-mode")
                         Text("第一轮诊断").font(.system(.largeTitle, design: .serif).weight(.semibold))
+                        if session.mode == .live { LearningSaveStatus(model: model) }
                         AdaptiveRow {
                             MetricCard(title: "内容覆盖", value: "\(attempt.assessment.goalResults.filter { $0.status == .covered }.count)/\(session.task.goals.count)", valueID: "first-coverage-value")
                             MetricCard(title: "目标词使用", value: session.task.vocabulary.isEmpty ? "--" : "\(attempt.assessment.vocabularyResults.filter { $0.status == .used }.count)/\(session.task.vocabulary.count)", valueID: "first-vocabulary-value")
@@ -81,6 +82,9 @@ struct FeedbackView: View {
                                     .buttonStyle(SecondaryButtonStyle())
                                     .accessibilityIdentifier("select-word-\(word.id)")
                                     .disabled(!session.practiceWordIds.contains(word.id) && session.practiceWordIds.count >= 2)
+                                    if session.mode == .live {
+                                        FocusWordButton(wordId: word.id, model: model, library: model.library)
+                                    }
                                 }
                                 .paperCard()
                             }
@@ -180,10 +184,8 @@ struct PracticeResultView: View {
                             .accessibilityIdentifier("result-mode")
                         Text("两轮表达对比")
                             .font(.system(.largeTitle, design: .serif).weight(.semibold))
-                        AdaptiveRow {
-                            MetricCard(title: "内容覆盖", value: "\(comparison.firstCoverage)/\(comparison.task.goals.count) → \(comparison.secondCoverage)/\(comparison.task.goals.count)", subtitle: deltaText(comparison.coverageChange), valueID: "coverage-metric")
-                            MetricCard(title: "目标词使用", value: comparison.task.vocabulary.isEmpty ? "--" : "\(comparison.firstWordCount)/\(comparison.task.vocabulary.count) → \(comparison.secondWordCount)/\(comparison.task.vocabulary.count)", subtitle: comparison.task.vocabulary.isEmpty ? "暂无匹配词" : deltaText(comparison.wordChange), valueID: "vocabulary-metric")
-                        }
+                        if session.mode == .live { LearningSaveStatus(model: model) }
+                        ComparisonMetrics(comparison: comparison, coverageID: "coverage-metric", vocabularyID: "vocabulary-metric")
                         VStack(alignment: .leading, spacing: 12) {
                             Text("新增正确使用词").font(.headline)
                             if comparison.newWords.isEmpty {
@@ -252,6 +254,9 @@ struct PracticeResultView: View {
                                         }
                                         .font(.subheadline)
                                         .accessibilityIdentifier("word-evidence-\(word.id)")
+                                        if session.mode == .live {
+                                            FocusWordButton(wordId: word.id, model: model, library: model.library)
+                                        }
                                     }
                                     Divider()
                                 }
@@ -290,6 +295,20 @@ struct PracticeResultView: View {
         .navigationBarTitleDisplayMode(.inline)
     }
 
+}
+
+struct ComparisonMetrics: View {
+    let comparison: PracticeComparison
+    let coverageID: String
+    let vocabularyID: String
+
+    var body: some View {
+        AdaptiveRow {
+            MetricCard(title: "内容覆盖", value: "\(comparison.firstCoverage)/\(comparison.task.goals.count) → \(comparison.secondCoverage)/\(comparison.task.goals.count)", subtitle: deltaText(comparison.coverageChange), valueID: coverageID)
+            MetricCard(title: "目标词使用", value: comparison.task.vocabulary.isEmpty ? "--" : "\(comparison.firstWordCount)/\(comparison.task.vocabulary.count) → \(comparison.secondWordCount)/\(comparison.task.vocabulary.count)", subtitle: comparison.task.vocabulary.isEmpty ? "暂无匹配词" : deltaText(comparison.wordChange), valueID: vocabularyID)
+        }
+    }
+
     private func deltaText(_ delta: Int) -> String {
         if delta > 0 { return "增加 \(delta) 项" }
         if delta < 0 { return "减少 \(-delta) 项" }
@@ -297,7 +316,7 @@ struct PracticeResultView: View {
     }
 }
 
-private struct RoundEvidence: View {
+struct RoundEvidence: View {
     let round: Int
     let evidence: String?
     let hint: String?
@@ -311,5 +330,51 @@ private struct RoundEvidence: View {
             }
             .foregroundStyle(Color.muted)
         }
+    }
+}
+
+struct LearningSaveStatus: View {
+    @ObservedObject var model: PracticeViewModel
+
+    var body: some View {
+        if model.pendingLearningCount > 0 {
+            VStack(alignment: .leading, spacing: 8) {
+                Label("记录保存失败", systemImage: "exclamationmark.circle")
+                    .font(.subheadline.weight(.semibold))
+                Text("本轮反馈已获得，可以继续练习或重试本地保存。")
+                    .font(.caption).foregroundStyle(Color.muted)
+                Button("重试保存") { model.retryLearningSave() }
+                    .buttonStyle(SecondaryButtonStyle())
+                    .accessibilityIdentifier("retry-learning-save")
+            }
+            .paperCard()
+        } else {
+            Label("已保存至练习历史", systemImage: "checkmark.circle.fill")
+                .font(.caption.weight(.medium))
+                .foregroundStyle(Color.forest)
+                .accessibilityIdentifier("learning-saved")
+        }
+    }
+}
+
+struct FocusWordButton: View {
+    let wordId: String
+    @ObservedObject var model: PracticeViewModel
+    @ObservedObject var library: LearningStore
+
+    var body: some View {
+        let saved = library.isFocused(wordId)
+        Button {
+            model.toggleFocusWord(wordId)
+        } label: {
+            Label(saved ? "已加入重点单词" : "加入重点单词", systemImage: saved ? "bookmark.fill" : "bookmark")
+                .font(.subheadline.weight(.medium))
+                .foregroundStyle(Color.forest)
+                .frame(minHeight: 44, alignment: .leading)
+        }
+        .buttonStyle(.plain)
+        .accessibilityIdentifier("focus-word-\(wordId)")
+        .accessibilityHint(saved ? "从重点单词移除" : "收藏供日后复习")
+        .disabled(model.pendingLearningCount > 0)
     }
 }

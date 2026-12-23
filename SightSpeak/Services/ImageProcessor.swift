@@ -7,6 +7,7 @@ struct PreparedSceneImage: Equatable, Sendable {
     let data: Data
     let width: Int
     let height: Int
+    let historyThumbnail: Data?
 }
 
 enum SceneImageError: LocalizedError {
@@ -82,11 +83,27 @@ struct ImageProcessor {
             for quality in [0.86, 0.72, 0.55] {
                 try Task.checkCancellation()
                 if let data = jpeg(image, quality: quality), data.count <= maxBytes {
-                    return PreparedSceneImage(data: data, width: image.width, height: image.height)
+                    return PreparedSceneImage(data: data, width: image.width, height: image.height,
+                                              historyThumbnail: historyThumbnail(from: data))
                 }
             }
         }
         throw SceneImageError.encodingFailed
+    }
+
+    private static func historyThumbnail(from data: Data) -> Data? {
+        guard let source = CGImageSourceCreateWithData(data as CFData, nil),
+              let image = CGImageSourceCreateThumbnailAtIndex(source, 0, [
+                kCGImageSourceCreateThumbnailFromImageAlways: true,
+                kCGImageSourceCreateThumbnailWithTransform: true,
+                kCGImageSourceThumbnailMaxPixelSize: 320,
+              ] as CFDictionary) else { return nil }
+        for quality in [0.78, 0.55, 0.35] {
+            if let thumbnail = jpeg(image, quality: quality), thumbnail.count <= 120 * 1024 {
+                return thumbnail
+            }
+        }
+        return nil
     }
 
     private static func jpeg(_ image: CGImage, quality: Double, orientation: CGImagePropertyOrientation = .up) -> Data? {

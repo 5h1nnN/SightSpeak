@@ -73,9 +73,13 @@ final class AssessmentStateTests: XCTestCase {
         await cancelled.value
         XCTAssertTrue(model.submittingAssessment)
         XCTAssertTrue(model.session?.attempts.isEmpty == true)
+        XCTAssertTrue(model.library.history.isEmpty)
         await service.complete(request, with: .success(first.assessment))
         await retry.value
         XCTAssertEqual(model.step, .feedback)
+        XCTAssertEqual(model.library.history.first?.rounds.count, 1)
+        XCTAssertEqual(model.library.history.first?.id, sessionID)
+        XCTAssertEqual(model.library.focusWords.count, 3)
         XCTAssertEqual(model.session?.attempts.first?.revealedWordIds, [firstWord.id])
         XCTAssertEqual(model.session?.attempts.first?.audioURL, audioURL)
         XCTAssertTrue(FileManager.default.fileExists(atPath: audioURL.path))
@@ -117,6 +121,9 @@ final class AssessmentStateTests: XCTestCase {
         XCTAssertEqual(model.comparison?.firstWordCount, 1)
         XCTAssertEqual(model.comparison?.secondWordCount, 4)
         XCTAssertEqual(model.comparison?.newWords.count, 3)
+        XCTAssertEqual(model.library.history.count, 1)
+        XCTAssertEqual(model.library.history.first?.comparison?.secondWordCount, 4)
+        XCTAssertTrue(model.library.focusWords.allSatisfy { $0.status == .used })
         model.finish()
         XCTAssertNil(model.imageData)
         XCTAssertNil(model.session)
@@ -255,6 +262,55 @@ final class AssessmentStateTests: XCTestCase {
         XCTAssertEqual(model.step, .home)
         XCTAssertNil(model.session)
         XCTAssertFalse(model.submittingAssessment)
+        XCTAssertTrue(model.library.history.isEmpty)
+        XCTAssertTrue(model.library.focusWords.isEmpty)
+    }
+
+    @MainActor
+    func testStorageFailureRetainsAcceptedRoundsAndRetriesWithoutModel() async throws {
+        var canSave = false
+        let store = LearningStore(makeContainer: { try LearningStore.makeContainer(inMemory: true) }, commit: { context in
+            guard canSave else { throw LearningDataError.unavailable }
+            try context.save()
+        })
+        let scenario = try DemoPracticeService().scenario(level: .cet4)
+        let service = ControlledAssessmentService()
+        let model = PracticeViewModel(sceneService: FixedSceneService(task: scenario.task), assessmentService: service, library: store)
+        await model.chooseLiveSample().value
+        await (try XCTUnwrap(model.beginPractice())).value
+        for (index, answer) in scenario.answers.enumerated() {
+            model.transcript = answer.transcript
+            let submission = try XCTUnwrap(model.submit())
+            let request = try await service.request(at: index)
+            await service.complete(request, with: .success(answer.assessment))
+            await submission.value
+            XCTAssertEqual(model.pendingLearningCount, index + 1)
+            XCTAssertTrue(store.history.isEmpty)
+            XCTAssertTrue(store.focusWords.isEmpty)
+            if index == 0 {
+                model.finish()
+                XCTAssertTrue(model.confirmUnsavedExit)
+                XCTAssertEqual(model.step, .feedback)
+                model.cancelUnsavedExit()
+                model.retryPractice()
+            }
+        }
+        XCTAssertEqual(model.step, .result)
+        XCTAssertEqual(model.comparison?.secondWordCount, 4)
+        canSave = true
+        model.retryLearningSave()
+        XCTAssertEqual(model.pendingLearningCount, 0)
+        XCTAssertEqual(store.history.count, 1)
+        XCTAssertEqual(store.history.first?.rounds.count, 2)
+        XCTAssertEqual(store.focusWords.count, 3)
+        XCTAssertTrue(store.focusWords.allSatisfy { $0.status == .used })
+        model.toggleFocusWord("cet:path")
+        XCTAssertTrue(store.isFocused("cet:path"))
+        model.toggleFocusWord("cet:path")
+        XCTAssertFalse(store.isFocused("cet:path"))
+        model.finish()
+        XCTAssertEqual(model.step, .home)
+        XCTAssertEqual(store.history.count, 1)
     }
 }
 

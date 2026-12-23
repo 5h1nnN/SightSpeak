@@ -4,6 +4,7 @@ import SwiftUI
 @MainActor
 final class PracticeViewModel: ObservableObject {
     enum Step { case home, preview, practice, feedback, result }
+    private enum ExitDestination { case home, demo, restart }
 
     @Published var level: CETLevel = .cet4 {
         didSet {
@@ -28,6 +29,8 @@ final class PracticeViewModel: ObservableObject {
     @Published private(set) var assessmentFailure: PracticeRequestFailure?
     @Published private(set) var currentRound = 1
     @Published private(set) var scenario: DemoScenario?
+    @Published private(set) var pendingLearningCount = 0
+    @Published var confirmUnsavedExit = false
 
     let audio = AudioPracticeService()
     let library: LearningStore
@@ -42,6 +45,9 @@ final class PracticeViewModel: ObservableObject {
     private var assessmentRequestID: UUID?
     private var assessmentTask: Task<Void, Never>?
     private var retainedAudioFiles: Set<URL> = []
+    private var pendingLearningRounds: [AcceptedLearningRound] = []
+    private var latestLearningRound: AcceptedLearningRound?
+    private var exitDestination: ExitDestination?
 
     init(sceneService: any SceneGenerating = PracticeAPI(), assessmentService: any AssessmentEvaluating = PracticeAPI(),
          library: LearningStore? = nil) {
@@ -61,8 +67,12 @@ final class PracticeViewModel: ObservableObject {
     var latestAttempt: Attempt? { session?.attempts.last }
 
     func chooseDemo() {
+        requestExit(to: .demo)
+    }
+
+    private func startDemo() {
         guard let sampleImage else { error = PracticeError.missingFixture.localizedDescription; return }
-        finish()
+        finishImmediately()
         imageData = sampleImage
         isDemo = true
         step = .preview
@@ -276,6 +286,44 @@ final class PracticeViewModel: ObservableObject {
         self.session = session
         assessmentFailure = nil
         step = request.round == 1 ? .feedback : .result
+        if session.mode == .live, let attempt = session.attempts.last {
+            let snapshot = AcceptedLearningRound(session: session, attempt: attempt,
+                                                 thumbnail: preparedImage?.historyThumbnail)
+            latestLearningRound = snapshot
+            pendingLearningRounds.append(snapshot)
+            pendingLearningCount = pendingLearningRounds.count
+            retryLearningSave()
+        }
+    }
+
+    /// Retry the accepted immutable snapshots in order; never resubmit to the model.
+    func retryLearningSave() {
+        if library.unavailableMessage != nil { library.open() }
+        while let snapshot = pendingLearningRounds.first {
+            do {
+                try library.save(snapshot)
+                pendingLearningRounds.removeFirst()
+                pendingLearningCount = pendingLearningRounds.count
+            } catch {
+                pendingLearningCount = pendingLearningRounds.count
+                return
+            }
+        }
+    }
+
+    func toggleFocusWord(_ wordId: String) {
+        guard step == .feedback || step == .result, let snapshot = latestLearningRound else { return }
+        retryLearningSave()
+        guard pendingLearningRounds.isEmpty else {
+            error = "请先重试保存练习记录，再管理重点单词。"
+            return
+        }
+        do {
+            if library.isFocused(wordId) { try library.removeWord(wordId) }
+            else { try library.addWord(wordId, from: snapshot) }
+        } catch {
+            self.error = "更新重点单词失败，请重试。"
+        }
     }
 
     func cancelAssessment() {
@@ -288,6 +336,10 @@ final class PracticeViewModel: ObservableObject {
 
     func restartScene() {
         guard step == .practice, session?.mode == .live, preparedImage != nil else { return }
+        requestExit(to: .restart)
+    }
+
+    private func restartImmediately() {
         clearPractice()
         pendingSessionID = UUID()
         step = .preview
@@ -321,6 +373,43 @@ final class PracticeViewModel: ObservableObject {
     }
 
     func finish() {
+        requestExit(to: .home)
+    }
+
+    private func requestExit(to destination: ExitDestination) {
+        guard pendingLearningRounds.isEmpty else {
+            exitDestination = destination
+            confirmUnsavedExit = true
+            return
+        }
+        performExit(to: destination)
+    }
+
+    func retrySaveAndExit() {
+        retryLearningSave()
+        guard let destination = exitDestination else { return }
+        if pendingLearningRounds.isEmpty { performExit(to: destination) }
+        else { error = "记录保存仍未成功。请继续练习或确认舍弃未保存的记录。" }
+    }
+
+    func discardUnsavedAndExit() {
+        guard let destination = exitDestination else { return }
+        performExit(to: destination)
+    }
+
+    func cancelUnsavedExit() { exitDestination = nil }
+
+    private func performExit(to destination: ExitDestination) {
+        exitDestination = nil
+        confirmUnsavedExit = false
+        switch destination {
+        case .home: finishImmediately()
+        case .demo: startDemo()
+        case .restart: restartImmediately()
+        }
+    }
+
+    private func finishImmediately() {
         cancelImageLoading()
         cancelGeneration()
         clearPractice()
@@ -336,6 +425,9 @@ final class PracticeViewModel: ObservableObject {
         audio.reset()
         for url in retainedAudioFiles { try? FileManager.default.removeItem(at: url) }
         retainedAudioFiles = []
+        pendingLearningRounds = []
+        pendingLearningCount = 0
+        latestLearningRound = nil
         session = nil
         scenario = nil
         transcript = ""
