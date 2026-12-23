@@ -19,7 +19,7 @@ SightSpeak 是面向中国大学生的 iOS 情景英语词汇与口语训练应�
 | 层 | 计划采用的技术 |
 | --- | --- |
 | iOS 客户端 | SwiftUI、Swift、MVVM，初始部署目标 iOS 17+ |
-| 媒体与语音 | AVFoundation、PhotosUI、Core Graphics / Image I/O、Speech |
+| 媒体与语音 | AVFoundation、PhotosUI、Core Graphics / Image I/O、Speech、本机 whisper.cpp 英语转写 |
 | 并发与网络 | Swift Concurrency、DispatchQueue、URLSession、Codable |
 | 本地学习记录 | SwiftData 存储历史评价与重点单词，支持离线查看和本地管理 |
 | 模型代理服务 | Python、FastAPI、SQLite |
@@ -31,7 +31,7 @@ SightSpeak 是面向中国大学生的 iOS 情景英语词汇与口语训练应�
 
 M1–M5 已完成，M6 技术验收已完成，真人试用留待后续。iOS 已联通真实图片处理、CET 分级词库任务、录音回放、英文文本确认、实际 AI 词汇与内容诊断及第二轮对比。实时练习复用固定任务、会话 ID 和词库版本，支持取消、重试及按需揭示词卡。内置示范可独立完成两轮练习。
 
-M6.1 本地学习记录已完成技术验收：客户端 SwiftData 自动保存有效实时评价，包括单轮和完整双轮历史，并依据遗漏、误用及同义表达状态积累重点单词，支持手动收藏、筛选、离线查阅及独立删除。主模拟器实际联网、重启、离线和清空验证通过，iOS 26.4 辅助功能字号验证通过。下一阶段为 M7 答辩交付。
+M6.1 本地学习记录已完成技术验收：客户端 SwiftData 自动保存有效实时评价，包括单轮和完整双轮历史，并依据遗漏、误用及同义表达状态积累重点单词，支持手动收藏、筛选、离线查阅及独立删除。主模拟器实际联网、重启、离线和清空验证通过，iOS 26.4 辅助功能字号验证通过。下一阶段为 M7 答辩交付。模拟器系统 Speech 初始化失败已通过本机 Whisper 转写路径恢复，实际测试见 [语音转写修复记录](documentation/语音转写修复记录.md)。
 
 ## 项目文档
 
@@ -47,6 +47,7 @@ M6.1 本地学习记录已完成技术验收：客户端 SwiftData 自动保存�
 | [M5 验证记录](documentation/M5验证记录.md) | 实时两轮评价、词汇诊断、音频生命周期及模拟器验收 |
 | [M6 验证记录](documentation/M6验证记录.md) | 稳定性、三种屏幕布局、权限恢复、真实三组双轮练习及 T01–T14 技术验收 |
 | [M6.1 验证记录](documentation/M6.1验证记录.md) | SwiftData 持久化、两组实时评价、重点词、重启离线读取与独立删除验收 |
+| [语音转写修复记录](documentation/语音转写修复记录.md) | 系统 Speech 初始化失败复现、本机模型转写与模拟器成功验证 |
 | [AGENTS.md](AGENTS.md) | 仓库开发与协作指引 |
 
 ## 开发环境
@@ -74,7 +75,7 @@ MODEL_TRUST_ENV=false
 
 打开 `SightSpeak.xcodeproj`，选择共享 scheme `SightSpeak`、iPhone 18 Pro（iOS 27.2）模拟器，运行应用。
 
-- 实时练习：先按下文启动模型代理，首页选择 CET-4 或 CET-6，从相册选图或点击「使用这张图实时练习」，确认照片后点击「生成情景任务」。查看英文任务与词汇提示，可取消、重新选图或在网络失败后重试。「去录音或输入英文」可直接定位音频区，底部「确认英文回答」可直接定位输入框。录音或导入预录音频后回放、尝试英语转写并确认文本；系统 Speech 不可用时可直接输入。点击「查看反馈」，查看内容覆盖、遗漏/同义/误用词卡和原文证据，选择至多两个重练词。底部固定显示提交、重练与完成按钮。点击「开始第二轮表达」，继续使用同一图片和固定任务，完成第二轮回答后点击「查看练习结果」，对比两个指标及新增目标词；可展开查看例句和两轮依据。
+- 实时练习：先按下文启动模型代理，首页选择 CET-4 或 CET-6，从相册选图或点击「使用这张图实时练习」，确认照片后点击「生成情景任务」。查看英文任务与词汇提示，可取消、重新选图或在网络失败后重试。「去录音或输入英文」可直接定位音频区，底部「确认英文回答」可直接定位输入框。录音或导入预录音频后回放，点击「转写为英文」，模拟器优先在本机 Mac 上使用 Whisper 转写，再确认或编辑英文；本机识别不可用时尝试系统 Speech 或手动输入。点击「查看反馈」，查看内容覆盖、遗漏/同义/误用词卡和原文证据，选择至多两个重练词。底部固定显示提交、重练与完成按钮。点击「开始第二轮表达」，继续使用同一图片和固定任务，完成第二轮回答后点击「查看练习结果」，对比两个指标及新增目标词；可展开查看例句和两轮依据。
 - 学习资料：在首页「练习历史」查看已经获得有效评价的实时练习，包括单轮记录、双轮对比、场景缩略图和英文回答；在「重点单词」查看自动加入的遗漏、误用及同义表达词，并可在反馈和结果页手动收藏或移除。历史和词表存入本机应用沙盒，重启后可离线查阅，支持等级筛选及独立删除。正确使用的已收藏词保留，更新最近诊断状态。完整照片与录音继续按会话清理。
 - 内置示范：点击「开始示范练习」，确认场景并选择示例 1 / 2，查看两轮预设反馈与词汇变化。此流程无需启动代理，示范维持当前会话内状态。
 - 从项目公开样本导入模拟器相册（先启动模拟器）：
@@ -94,14 +95,18 @@ cd model-proxy
 python3 -m venv .venv
 .venv/bin/python -m pip install -r requirements.txt
 .venv/bin/python -m app.vocabulary
+./scripts/setup_asr.sh
 .venv/bin/python -m uvicorn app.main:app --host 127.0.0.1 --port 8000 --limit-concurrency 8
 ```
+
+首次准备语音转写需安装 CMake，并执行 `scripts/setup_asr.sh`。脚本编译 whisper.cpp v1.8.3，下载约 60 MB 的英语 base.en-q5_1 模型并核对 SHA-256，文件位于 Git 忽略的 `model-proxy/.asr/`。若模型下载需走当前 Clash 代理，可在执行脚本时设 `HTTPS_PROXY=http://127.0.0.1:7890`。完成配置后，转写推理在本机 Mac 执行，上传音频仅用于本机临时转换和识别；同济远程接口仍接收图片与确认文本。系统 Speech 入口保留为备选。转写支持 60 秒及 8 MiB 以内的音频。
 
 每次更新词库导入逻辑后运行 `app.vocabulary` 重建本地 SQLite 索引；当前为索引 v2。服务只绑定本机环回地址，模型远程请求使用上一节的直连配置。
 
 | 接口 | 输入和输出 |
 | --- | --- |
 | `GET /health` | 检查本机代理及模型配置状态 |
+| `POST /v1/transcriptions` | multipart 音频（60 秒、8 MiB 内），本机 Whisper 返回英文文本及来源标识 |
 | `POST /v1/scenes` | multipart 图片（JPEG/PNG，2 MB 内）、`level`、`sessionId`、`requestId`；返回从真实词库生成的 `SceneTask` |
 | `POST /v1/assessments` | JSON 固定 `task`、`sessionId`、`requestId`、`round`、`transcript`；返回 `Assessment` |
 
@@ -126,4 +131,4 @@ xcodebuild -project SightSpeak.xcodeproj -scheme SightSpeak \
   -parallel-testing-enabled NO CODE_SIGNING_ALLOWED=NO test
 ```
 
-测试覆盖固定目标对比、分级示范、实际音频回放与录音、代理连通性及模拟器页面操作。Speech 不可用时可保留音频并手动确认文本。
+测试覆盖固定目标对比、分级示范、实际音频回放与录音、代理连通性及模拟器页面操作。主模拟器的本机 Whisper 成功转写公开样本；转写失败时可保留音频并手动确认文本。
