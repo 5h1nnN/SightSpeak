@@ -483,6 +483,28 @@ final class PracticeFlowTests: XCTestCase {
     }
 
 
+    func testLocalSpeechTranscriptionUpdatesEditedAnswer() throws {
+        let app = makeApp()
+        continueAfterFailure = false
+        app.launch()
+        tap(app.buttons["start-demo"], in: app)
+        tap(app.buttons["begin-practice"], in: app)
+        tap(app.buttons["sample-answer-1"], in: app)
+        let editor = app.textViews["transcript-editor"]
+        tap(editor, in: app)
+        dismissKeyboardTutorial(in: app)
+        editor.typeText(" edited")
+        XCTAssertNotEqual(editor.value as? String, "There are people walking along a path.")
+        let done = app.buttons["editor-done"]
+        if done.exists && done.isHittable { done.tap() }
+        app.swipeDown()
+        tap(app.buttons["transcribe-audio"], in: app)
+        let message = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", "转写完成（本机识别）")).firstMatch
+        XCTAssertTrue(message.waitForExistence(timeout: 55), app.debugDescription)
+        XCTAssertEqual(editor.value as? String, "There are people walking along a path.")
+        capture(app, named: "SightSpeak-local-transcription")
+    }
+
     private let libraryTestID = "15F805B5-0A49-4063-8332-5682B79B6A71"
 
     private func makeApp(persistedLibrary: Bool = false) -> XCUIApplication {

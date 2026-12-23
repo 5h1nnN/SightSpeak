@@ -4,6 +4,10 @@ protocol SceneGenerating {
     func generateScene(image: Data, level: CETLevel, sessionID: UUID, requestID: UUID) async throws -> SceneTask
 }
 
+protocol AudioTranscribing {
+    func transcribe(audioURL: URL) async throws -> String
+}
+
 protocol AssessmentEvaluating {
     func assess(_ request: AssessmentRequest) async throws -> Assessment
 }
@@ -20,10 +24,17 @@ struct PracticeRequestFailure: LocalizedError, Equatable {
     static let invalidResponse = PracticeRequestFailure(code: "INVALID_RESPONSE", message: "AI 返回的任务无法读取，请重试。", retryable: true)
     static let invalidAssessment = PracticeRequestFailure(code: "INVALID_RESPONSE", message: "AI 返回的反馈与本轮回答不一致，请重试。", retryable: true)
     static let answerTooLong = PracticeRequestFailure(code: "ANSWER_TOO_LONG", message: "英文回答最多 4000 个字符，请缩短后再提交。", retryable: false)
+    static let invalidAudio = PracticeRequestFailure(code: "INVALID_AUDIO", message: "请选择不超过 60 秒、8 MiB 的可播放音频。", retryable: false)
+    static let transcriptionUnavailable = PracticeRequestFailure(code: "ASR_UNAVAILABLE", message: "暂时无法连接本机语音转写服务。", retryable: true)
     static let invalidImage = PracticeRequestFailure(code: "INVALID_IMAGE", message: "照片尚未准备好，请重新选择图片。", retryable: false)
 }
 
-struct PracticeAPI: SceneGenerating, AssessmentEvaluating {
+private struct TranscriptionResponse: Decodable {
+    let text: String
+    let source: String
+}
+
+struct PracticeAPI: SceneGenerating, AssessmentEvaluating, AudioTranscribing {
     static let localBaseURL = URL(string: "http://127.0.0.1:8000")!
     private static let sceneTimeout: TimeInterval = 70
     private static let assessmentTimeout: TimeInterval = 50
@@ -68,6 +79,41 @@ struct PracticeAPI: SceneGenerating, AssessmentEvaluating {
             throw PracticeRequestFailure.invalidAssessment
         }
         return assessment
+    }
+
+    func transcribe(audioURL: URL) async throws -> String {
+        let audio = try await Task.detached(priority: .userInitiated) {
+            let handle = try FileHandle(forReadingFrom: audioURL)
+            defer { try? handle.close() }
+            let limit = 8 * 1024 * 1024
+            let data = try handle.read(upToCount: limit + 1) ?? Data()
+            guard !data.isEmpty, data.count <= limit else { throw PracticeRequestFailure.invalidAudio }
+            return data
+        }.value
+        try Task.checkCancellation()
+        let boundary = "SightSpeak-" + UUID().uuidString
+        var body = Data("--\(boundary)\r\nContent-Disposition: form-data; name=\"audio\"; filename=\"recording.audio\"\r\nContent-Type: application/octet-stream\r\n\r\n".utf8)
+        body.append(audio)
+        body.append(contentsOf: "\r\n--\(boundary)--\r\n".utf8)
+        var request = URLRequest(url: baseURL.appendingPathComponent("v1/transcriptions"), timeoutInterval: 50)
+        request.httpMethod = "POST"
+        request.setValue("multipart/form-data; boundary=\(boundary)", forHTTPHeaderField: "Content-Type")
+        request.setValue("application/json", forHTTPHeaderField: "Accept")
+        request.httpBody = body
+        do {
+            let response: TranscriptionResponse = try await send(request, invalidResponse: .transcriptionUnavailable, tooLarge: .invalidAudio)
+            let text = response.text.trimmingCharacters(in: .whitespacesAndNewlines)
+            guard response.source == "local_whisper", !text.isEmpty, text.unicodeScalars.count <= AssessmentRequest.maxTranscriptLength else {
+                throw PracticeRequestFailure.transcriptionUnavailable
+            }
+            return text
+        } catch let failure as PracticeRequestFailure {
+            if failure.code == "NETWORK_UNAVAILABLE" { throw PracticeRequestFailure.transcriptionUnavailable }
+            if failure.code == "MODEL_TIMEOUT" {
+                throw PracticeRequestFailure(code: "ASR_TIMEOUT", message: "本机转写超时，请重试。", retryable: true)
+            }
+            throw failure
+        }
     }
 
     private func send<T: Decodable>(_ request: URLRequest, invalidResponse: PracticeRequestFailure, tooLarge: PracticeRequestFailure) async throws -> T {

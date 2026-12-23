@@ -28,6 +28,8 @@ final class AudioPracticeService: NSObject, ObservableObject {
     private var speechRecognizer: SFSpeechRecognizer?
     private var recognitionTask: SFSpeechRecognitionTask?
     private var recognitionTimeout: Task<Void, Never>?
+    private var localRecognitionTask: Task<Void, Never>?
+    private let transcriber: any AudioTranscribing
     private var recognitionID = UUID()
     private var recordingRequestID = UUID()
     private var importID = UUID()
@@ -36,7 +38,8 @@ final class AudioPracticeService: NSObject, ObservableObject {
     private static let sessionQueue = DispatchQueue(label: "SightSpeak.audio-session")
     private var interruptionObserver: NSObjectProtocol?
 
-    override init() {
+    init(transcriber: any AudioTranscribing = PracticeAPI()) {
+        self.transcriber = transcriber
         super.init()
         interruptionObserver = NotificationCenter.default.addObserver(
             forName: AVAudioSession.interruptionNotification, object: nil, queue: .main
@@ -219,22 +222,62 @@ final class AudioPracticeService: NSObject, ObservableObject {
         isTranscribing = true
         permissionDenied = false
         message = nil
+
+        #if targetEnvironment(simulator)
+        // Simulator system speech can report availability yet fail to initialize.
+        // The local Mac proxy performs inference without sending audio upstream.
+        startLocalTranscription(audioURL: audioURL, id: id, onResult: onResult)
+        #else
+        await startSystemTranscription(audioURL: audioURL, id: id, localFailure: nil, onResult: onResult)
+        #endif
+    }
+
+    private func startLocalTranscription(audioURL: URL, id: UUID, onResult: @escaping (String) -> Void) {
+        message = "正在使用本机语音模型转写…"
+        localRecognitionTask = Task { [weak self, transcriber] in
+            do {
+                let text = try await transcriber.transcribe(audioURL: audioURL)
+                try Task.checkCancellation()
+                guard let self, self.recognitionID == id else { return }
+                self.clearRecognition()
+                self.message = "转写完成（本机识别），请确认英文文本。"
+                onResult(text)
+            } catch is CancellationError {
+                return
+            } catch {
+                guard let self, self.recognitionID == id, !Task.isCancelled else { return }
+                let failure = (error as? PracticeRequestFailure) ?? .transcriptionUnavailable
+                if ["NO_SPEECH", "INVALID_AUDIO"].contains(failure.code) {
+                    self.cancelTranscription(message: "转写未完成：\(failure.message)")
+                    return
+                }
+                self.message = "本机转写暂不可用，正在尝试系统识别…"
+                await self.startSystemTranscription(audioURL: audioURL, id: id, localFailure: failure.message, onResult: onResult)
+            }
+        }
+    }
+
+    private func startSystemTranscription(audioURL: URL, id: UUID, localFailure: String?,
+                                          onResult: @escaping (String) -> Void) async {
+        func failureMessage(_ reason: String) -> String {
+            [localFailure, reason, "你可以重试或手动输入英文回答。"].compactMap { $0 }.joined(separator: " ")
+        }
         recognitionTimeout = Task { [weak self] in
             do { try await Task.sleep(for: .seconds(20)) } catch { return }
             guard let self, self.recognitionID == id, self.isTranscribing else { return }
-            self.cancelTranscription(message: "转写超时。你可以重试或手动输入。")
+            self.cancelTranscription(message: "转写超时。 " + failureMessage("系统语音识别未及时响应。"))
         }
         let status = await withCheckedContinuation { (continuation: CheckedContinuation<SFSpeechRecognizerAuthorizationStatus, Never>) in
             SFSpeechRecognizer.requestAuthorization { continuation.resume(returning: $0) }
         }
-        guard recognitionID == id else { return }
+        guard recognitionID == id, !Task.isCancelled else { return }
         guard status == .authorized else {
             permissionDenied = true
-            cancelTranscription(message: "语音识别权限未开启。你可以在设置中开启或手动输入英文回答。")
+            cancelTranscription(message: "语音识别权限未开启。 " + failureMessage("可在设置中开启系统语音识别。"))
             return
         }
         guard let recognizer = SFSpeechRecognizer(locale: Locale(identifier: "en-US")), recognizer.isAvailable else {
-            cancelTranscription(message: "系统英语转写当前不可用。请手动确认英文文本。")
+            cancelTranscription(message: "系统英语转写当前不可用。 " + failureMessage(""))
             return
         }
         let request = SFSpeechURLRecognitionRequest(url: audioURL)
@@ -250,7 +293,10 @@ final class AudioPracticeService: NSObject, ObservableObject {
                     self.message = text.isEmpty ? "转写未识别到英文，请重试或手动输入。" : "转写完成，请确认英文文本。"
                     if !text.isEmpty { onResult(text) }
                 } else if let error {
-                    self.cancelTranscription(message: "转写未完成：\(error.localizedDescription)。你可以手动输入。")
+                    let native = error as NSError
+                    let reason = native.domain == "kLSRErrorDomain" && native.code == 300
+                        ? "系统英语识别器初始化失败。" : "系统转写未完成：\(error.localizedDescription)。"
+                    self.cancelTranscription(message: "转写未完成。 " + failureMessage(reason))
                 }
             }
         }
@@ -263,6 +309,8 @@ final class AudioPracticeService: NSObject, ObservableObject {
 
     private func clearRecognition() {
         recognitionID = UUID()
+        localRecognitionTask?.cancel()
+        localRecognitionTask = nil
         recognitionTask?.cancel()
         recognitionTask = nil
         speechRecognizer = nil

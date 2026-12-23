@@ -173,6 +173,10 @@ struct ExpressionPracticeView: View {
                                     }
                                 }
                                 if audio.audioURL != nil {
+                                    #if targetEnvironment(simulator)
+                                    Text("转写优先在当前 Mac 上使用本机语音模型处理录音。")
+                                        .font(.caption).foregroundStyle(Color.muted)
+                                    #endif
                                     if audio.isTranscribing {
                                         HStack {
                                             ProgressView().tint(Color.forest)
