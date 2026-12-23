@@ -21,11 +21,7 @@ struct ScenePhotoControls: View {
                 }
                 .paperCard()
             }
-            if replacing {
-                photoButton.buttonStyle(SecondaryButtonStyle())
-            } else {
-                photoButton.buttonStyle(PrimaryButtonStyle())
-            }
+
             if CameraService.isAvailable {
                 Button {
                     cancelPendingSelection()
@@ -45,8 +41,13 @@ struct ScenePhotoControls: View {
                 } label: {
                     Label("拍摄照片", systemImage: "camera")
                 }
-                .buttonStyle(SecondaryButtonStyle())
+                .buttonStyle(PrimaryButtonStyle())
                 .accessibilityIdentifier("capture-photo")
+            }
+            if CameraService.isAvailable || replacing {
+                photoButton.buttonStyle(SecondaryButtonStyle())
+            } else {
+                photoButton.buttonStyle(PrimaryButtonStyle())
             }
         }
         .photosPicker(isPresented: $showingPhotos, selection: $pickedImage, matching: .images)

@@ -28,26 +28,35 @@ final class PracticeTests: XCTestCase {
     }
 
     @MainActor
-    func testSessionRetainsFixedTaskAndRevealedWords() throws {
-        let model = PracticeViewModel()
-        model.level = .cet6
-        model.chooseDemo()
-        model.beginPractice()
-        let scenario = try XCTUnwrap(model.scenario)
-        let id = model.session?.id
-        model.reveal(scenario.task.vocabulary[0])
-        model.selectAnswer(scenario.answers[0])
-        model.submit()
-        XCTAssertEqual(model.session?.attempts.first?.revealedWordIds, [scenario.task.vocabulary[0].id])
-        XCTAssertEqual(model.step, .feedback)
-        model.retryPractice()
-        model.selectAnswer(scenario.answers[1])
-        model.submit()
-        XCTAssertEqual(model.session?.id, id)
-        XCTAssertEqual(model.session?.task, scenario.task)
-        XCTAssertEqual(model.comparison?.secondWordCount, 4)
-        model.finish()
-        XCTAssertNil(model.session)
+    func testDemoHasThreeQuestionsAndOnlyFinalFeedback() throws {
+        for level in CETLevel.allCases {
+            let model = PracticeViewModel()
+            model.level = level
+            model.chooseDemo()
+            model.beginPractice()
+            let scenario = try XCTUnwrap(model.scenario)
+            let id = model.session?.id
+            XCTAssertTrue(scenario.task.goals[0].hint.contains("picture"))
+            for index in 0..<3 {
+                XCTAssertEqual(model.currentRound, index + 1)
+                XCTAssertEqual(model.currentQuestion?.id, scenario.task.goals[index].id)
+                model.selectDemoAnswer()
+                model.submit()
+                if index < 2 {
+                    XCTAssertEqual(model.step, .practice)
+                    XCTAssertNil(model.session?.feedback)
+                    XCTAssertTrue(model.transcript.isEmpty)
+                }
+            }
+            XCTAssertEqual(model.step, .result)
+            XCTAssertEqual(model.session?.id, id)
+            XCTAssertEqual(model.session?.answers, scenario.answers)
+            XCTAssertEqual(model.session?.feedback?.coverage, 3)
+            XCTAssertFalse(model.session?.feedback?.exampleAnswer.isEmpty ?? true)
+            XCTAssertTrue(model.library.history.isEmpty)
+            model.finish()
+            XCTAssertNil(model.session)
+        }
     }
 
     func testDemoRejectsUnrecognizedOrBlankAnswers() throws {

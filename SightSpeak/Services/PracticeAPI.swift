@@ -8,6 +8,10 @@ protocol AudioTranscribing {
     func transcribe(audioURL: URL) async throws -> String
 }
 
+protocol InterviewEvaluating {
+    func evaluate(_ request: InterviewRequest) async throws -> InterviewFeedback
+}
+
 protocol AssessmentEvaluating {
     func assess(_ request: AssessmentRequest) async throws -> Assessment
 }
@@ -34,7 +38,7 @@ private struct TranscriptionResponse: Decodable {
     let source: String
 }
 
-struct PracticeAPI: SceneGenerating, AssessmentEvaluating, AudioTranscribing {
+struct PracticeAPI: SceneGenerating, AssessmentEvaluating, InterviewEvaluating, AudioTranscribing {
     static let localBaseURL = URL(string: "http://127.0.0.1:8000")!
     private static let sceneTimeout: TimeInterval = 70
     private static let assessmentTimeout: TimeInterval = 50
@@ -79,6 +83,18 @@ struct PracticeAPI: SceneGenerating, AssessmentEvaluating, AudioTranscribing {
             throw PracticeRequestFailure.invalidAssessment
         }
         return assessment
+    }
+
+    func evaluate(_ interview: InterviewRequest) async throws -> InterviewFeedback {
+        try interview.validate()
+        var request = URLRequest(url: baseURL.appendingPathComponent("v1/interviews"), timeoutInterval: 60)
+        request.httpMethod = "POST"
+        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        request.setValue("application/json", forHTTPHeaderField: "Accept")
+        request.httpBody = try JSONEncoder().encode(interview)
+        let feedback: InterviewFeedback = try await send(request, invalidResponse: .invalidAssessment, tooLarge: .answerTooLong)
+        do { try feedback.validate(against: interview) } catch { throw PracticeRequestFailure.invalidAssessment }
+        return feedback
     }
 
     func transcribe(audioURL: URL) async throws -> String {

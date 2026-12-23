@@ -4,23 +4,19 @@ import XCTest
 
 private struct FixedSceneService: SceneGenerating {
     let task: SceneTask
-
-    func generateScene(image: Data, level: CETLevel, sessionID: UUID, requestID: UUID) async throws -> SceneTask {
-        task
-    }
+    func generateScene(image: Data, level: CETLevel, sessionID: UUID, requestID: UUID) async throws -> SceneTask { task }
 }
 
-private actor ControlledAssessmentService: AssessmentEvaluating {
-    private var requests: [AssessmentRequest] = []
-    private var continuations: [UUID: CheckedContinuation<Assessment, Error>] = [:]
+private actor ControlledInterviewService: InterviewEvaluating {
+    private var requests: [InterviewRequest] = []
+    private var continuations: [UUID: CheckedContinuation<InterviewFeedback, Error>] = [:]
 
-    func assess(_ request: AssessmentRequest) async throws -> Assessment {
+    func evaluate(_ request: InterviewRequest) async throws -> InterviewFeedback {
         requests.append(request)
-        // Let a cancelled request complete to exercise the client's identity checks.
         return try await withCheckedThrowingContinuation { continuations[request.requestId] = $0 }
     }
 
-    func request(at index: Int) async throws -> AssessmentRequest {
+    func request(at index: Int) async throws -> InterviewRequest {
         for _ in 0..<200 {
             if requests.indices.contains(index) { return requests[index] }
             try await Task.sleep(for: .milliseconds(10))
@@ -28,289 +24,160 @@ private actor ControlledAssessmentService: AssessmentEvaluating {
         throw PracticeRequestFailure.timeout
     }
 
-    func complete(_ request: AssessmentRequest, with result: Result<Assessment, Error>) {
+    func count() -> Int { requests.count }
+
+    func complete(_ request: InterviewRequest, with result: Result<InterviewFeedback, Error>) {
         continuations.removeValue(forKey: request.requestId)?.resume(with: result)
     }
 }
 
-final class AssessmentStateTests: XCTestCase {
-    @MainActor
-    func testLiveTwoRoundsCancellationRetryAndAudioOwnership() async throws {
-        let scenario = try DemoPracticeService().scenario(level: .cet4)
-        let service = ControlledAssessmentService()
-        let model = PracticeViewModel(sceneService: FixedSceneService(task: scenario.task), assessmentService: service)
-        await model.chooseLiveSample().value
-        let generation = try XCTUnwrap(model.beginPractice())
-        await generation.value
-        let sessionID = try XCTUnwrap(model.session?.id)
-        let image = try XCTUnwrap(model.imageData)
-        let firstWord = try XCTUnwrap(scenario.task.vocabulary.first)
-        model.reveal(firstWord)
-        let first = scenario.answers[0]
-        let imported = await model.audio.importAudio(from: try XCTUnwrap(first.audioURL))
-        XCTAssertTrue(imported)
-        let audioURL = try XCTUnwrap(model.audio.audioURL)
-        model.transcript = "  " + first.transcript + "  "
+private struct RecordingTranscriber: AudioTranscribing {
+    func transcribe(audioURL: URL) async throws -> String { "People are walking along a path." }
+}
 
-        let cancelled = try XCTUnwrap(model.submit())
+@MainActor
+final class InterviewStateTests: XCTestCase {
+    private func prepare(_ model: PracticeViewModel) async throws {
+        await model.chooseLiveSample().value
+        await (try XCTUnwrap(model.beginPractice())).value
+    }
+
+    func testFinalRequestContainsThreeFixedAnswersAndRetryPreservesDraft() async throws {
+        let scenario = try DemoPracticeService().interviewScenario(level: .cet4)
+        let service = ControlledInterviewService()
+        let model = PracticeViewModel(sceneService: FixedSceneService(task: scenario.task), interviewService: service)
+        try await prepare(model)
+        let sessionID = try XCTUnwrap(model.session?.id)
+        for answer in scenario.answers.prefix(2) {
+            model.transcript = answer.transcript
+            XCTAssertNil(model.submit())
+        }
+        let count = await service.count()
+        XCTAssertEqual(count, 0)
+        XCTAssertEqual(model.currentRound, 3)
+        XCTAssertNil(model.session?.feedback)
+        XCTAssertTrue(model.library.history.isEmpty)
+        model.transcript = scenario.answers[2].transcript
+        let first = try XCTUnwrap(model.submit())
         let original = try await service.request(at: 0)
-        XCTAssertTrue(model.submittingAssessment)
-        XCTAssertNil(model.submit(), "Duplicate submissions must be ignored")
+        XCTAssertEqual(original.answers, scenario.answers)
         XCTAssertEqual(original.sessionId, sessionID)
         XCTAssertEqual(original.task, scenario.task)
-        XCTAssertEqual(original.round, 1)
-        XCTAssertEqual(original.transcript, first.transcript)
+        XCTAssertNil(model.submit())
         model.cancelAssessment()
-        XCTAssertEqual(model.audio.audioURL, audioURL)
-        XCTAssertTrue(FileManager.default.fileExists(atPath: audioURL.path))
-        XCTAssertEqual(model.transcript, "  " + first.transcript + "  ")
-
+        XCTAssertEqual(model.transcript, scenario.answers[2].transcript)
+        XCTAssertEqual(model.session?.answers.count, 2)
         let retry = try XCTUnwrap(model.submit())
-        let request = try await service.request(at: 1)
-        XCTAssertNotEqual(request.requestId, original.requestId)
-        XCTAssertEqual(request.sessionId, sessionID)
-        await service.complete(original, with: .success(first.assessment))
-        await cancelled.value
+        let renewed = try await service.request(at: 1)
+        XCTAssertNotEqual(renewed.requestId, original.requestId)
+        await service.complete(original, with: .success(scenario.feedback))
+        await first.value
         XCTAssertTrue(model.submittingAssessment)
-        XCTAssertTrue(model.session?.attempts.isEmpty == true)
         XCTAssertTrue(model.library.history.isEmpty)
-        await service.complete(request, with: .success(first.assessment))
+        await service.complete(renewed, with: .failure(PracticeRequestFailure.unavailable))
         await retry.value
-        XCTAssertEqual(model.step, .feedback)
-        XCTAssertEqual(model.library.history.first?.rounds.count, 1)
-        XCTAssertEqual(model.library.history.first?.id, sessionID)
-        XCTAssertEqual(model.library.focusWords.count, 3)
-        XCTAssertEqual(model.session?.attempts.first?.revealedWordIds, [firstWord.id])
-        XCTAssertEqual(model.session?.attempts.first?.audioURL, audioURL)
-        XCTAssertTrue(FileManager.default.fileExists(atPath: audioURL.path))
-        XCTAssertNil(model.audio.audioURL)
-        let selected = try XCTUnwrap(model.session?.practiceWordIds)
-        XCTAssertEqual(selected.count, 2)
-        let removed = try XCTUnwrap(selected.first)
-        model.togglePracticeWord(removed)
-        XCTAssertFalse(model.session?.practiceWordIds.contains(removed) == true)
-        model.togglePracticeWord(removed)
-        model.retryPractice()
-        XCTAssertEqual(model.currentRound, 2)
-        XCTAssertEqual(model.revealedWordIds, selected)
-        XCTAssertEqual(model.imageData, image)
-        XCTAssertEqual(model.session?.id, sessionID)
-        XCTAssertTrue(model.transcript.isEmpty)
-
-        let second = scenario.answers[1]
-        model.transcript = second.transcript
-        let failed = try XCTUnwrap(model.submit())
-        let failedRequest = try await service.request(at: 2)
-        await service.complete(failedRequest, with: .failure(PracticeRequestFailure.unavailable))
-        await failed.value
-        XCTAssertEqual(model.step, .practice)
-        XCTAssertEqual(model.transcript, second.transcript)
         XCTAssertEqual(model.assessmentFailure, .unavailable)
-        XCTAssertEqual(model.session?.attempts.count, 1)
+        XCTAssertEqual(model.transcript, scenario.answers[2].transcript)
         let again = try XCTUnwrap(model.submit())
-        let secondRequest = try await service.request(at: 3)
-        XCTAssertEqual(secondRequest.task, original.task)
-        XCTAssertEqual(secondRequest.sessionId, sessionID)
-        XCTAssertEqual(secondRequest.round, 2)
-        XCTAssertNotEqual(secondRequest.requestId, failedRequest.requestId)
-        await service.complete(secondRequest, with: .success(second.assessment))
+        let request = try await service.request(at: 2)
+        await service.complete(request, with: .success(scenario.feedback))
         await again.value
         XCTAssertEqual(model.step, .result)
-        XCTAssertEqual(model.comparison?.firstCoverage, 1)
-        XCTAssertEqual(model.comparison?.secondCoverage, 3)
-        XCTAssertEqual(model.comparison?.firstWordCount, 1)
-        XCTAssertEqual(model.comparison?.secondWordCount, 4)
-        XCTAssertEqual(model.comparison?.newWords.count, 3)
+        XCTAssertEqual(model.session?.feedback, scenario.feedback)
+        XCTAssertEqual(model.library.history.first?.interview?.answers, scenario.answers)
         XCTAssertEqual(model.library.history.count, 1)
-        XCTAssertEqual(model.library.history.first?.comparison?.secondWordCount, 4)
-        XCTAssertTrue(model.library.focusWords.allSatisfy { $0.status == .used })
         model.finish()
-        XCTAssertNil(model.imageData)
+        XCTAssertEqual(model.step, .home)
         XCTAssertNil(model.session)
-        XCTAssertFalse(FileManager.default.fileExists(atPath: audioURL.path))
     }
 
-    @MainActor
-    func testAssessmentNetworkFailureCanSwitchToIndependentDemo() async throws {
-        let scenario = try DemoPracticeService().scenario(level: .cet4)
-        let service = ControlledAssessmentService()
-        let model = PracticeViewModel(sceneService: FixedSceneService(task: scenario.task), assessmentService: service)
-        await model.chooseLiveSample().value
-        let generation = try XCTUnwrap(model.beginPractice())
-        await generation.value
-        let originalSession = model.session?.id
-        let sample = try XCTUnwrap(scenario.answers[0].audioURL)
-        let imported = await model.audio.importAudio(from: sample)
-        XCTAssertTrue(imported)
-        let temporary = try XCTUnwrap(model.audio.audioURL)
-        model.transcript = scenario.answers[0].transcript
-        let submission = try XCTUnwrap(model.submit())
-        let request = try await service.request(at: 0)
-        await service.complete(request, with: .failure(PracticeRequestFailure.unavailable))
-        await submission.value
-        XCTAssertEqual(model.assessmentFailure, .unavailable)
-        XCTAssertTrue(FileManager.default.fileExists(atPath: temporary.path))
-        model.chooseDemo()
-        XCTAssertFalse(FileManager.default.fileExists(atPath: temporary.path))
-        XCTAssertNil(model.session)
-        XCTAssertTrue(model.transcript.isEmpty)
-        model.beginPractice()
-        XCTAssertEqual(model.session?.mode, .demo)
-        XCTAssertNotEqual(model.session?.id, originalSession)
-        model.selectAnswer(scenario.answers[0])
-        model.submit()
-        XCTAssertEqual(model.step, .feedback)
-        model.finish()
-    }
-
-    @MainActor
-    func testEmptyVocabularySupportsBothContentRounds() async throws {
-        let scenario = try DemoPracticeService().scenario(level: .cet4)
-        let original = scenario.task
-        let empty = SceneTask(id: original.id, level: original.level, vocabularyVersion: original.vocabularyVersion,
-                              title: original.title, prompt: original.prompt, observations: original.observations,
-                              goals: original.goals, vocabulary: [])
-        let service = ControlledAssessmentService()
-        let model = PracticeViewModel(sceneService: FixedSceneService(task: empty), assessmentService: service)
-        await model.chooseLiveSample().value
-        let generation = try XCTUnwrap(model.beginPractice())
-        await generation.value
-        for (index, answer) in scenario.answers.enumerated() {
-            model.transcript = answer.transcript
-            let submission = try XCTUnwrap(model.submit())
-            let request = try await service.request(at: index)
-            let value = Assessment(goalResults: answer.assessment.goalResults, vocabularyResults: [],
-                                   suggestions: answer.assessment.suggestions, retryPrompt: answer.assessment.retryPrompt)
-            await service.complete(request, with: .success(value))
-            await submission.value
-            if index == 0 {
-                XCTAssertEqual(model.step, .feedback)
-                XCTAssertTrue(model.session?.practiceWordIds.isEmpty == true)
-                model.retryPractice()
-            }
-        }
-        XCTAssertEqual(model.step, .result)
-        XCTAssertEqual(model.comparison?.firstCoverage, 1)
-        XCTAssertEqual(model.comparison?.secondCoverage, 3)
-        XCTAssertEqual(model.comparison?.firstWordCount, 0)
-        XCTAssertEqual(model.comparison?.secondWordCount, 0)
-        XCTAssertTrue(model.comparison?.newWords.isEmpty == true)
-        model.finish()
-    }
-
-    @MainActor
-    func testVersionConflictCanRegenerateWithoutChangingPhoto() async throws {
-        let scenario = try DemoPracticeService().scenario(level: .cet4)
-        let service = ControlledAssessmentService()
-        let model = PracticeViewModel(sceneService: FixedSceneService(task: scenario.task), assessmentService: service)
-        await model.chooseLiveSample().value
-        let generation = try XCTUnwrap(model.beginPractice())
-        await generation.value
-        let originalID = model.session?.id
-        let originalImage = model.imageData
-        model.transcript = scenario.answers[0].transcript
-        let submission = try XCTUnwrap(model.submit())
-        let request = try await service.request(at: 0)
-        let conflict = PracticeRequestFailure(code: "VOCABULARY_VERSION_MISMATCH", message: "词库版本已更新", retryable: false)
-        await service.complete(request, with: .failure(conflict))
-        await submission.value
-        XCTAssertEqual(model.assessmentFailure, conflict)
-        XCTAssertEqual(model.transcript, scenario.answers[0].transcript)
+    func testInvalidAndCancelledFeedbackNeverPersist() async throws {
+        let scenario = try DemoPracticeService().interviewScenario(level: .cet4)
+        let service = ControlledInterviewService()
+        let model = PracticeViewModel(sceneService: FixedSceneService(task: scenario.task), interviewService: service)
+        try await prepare(model)
+        model.transcript = " "
         XCTAssertNil(model.submit())
-        model.restartScene()
-        XCTAssertEqual(model.step, .preview)
-        XCTAssertEqual(model.imageData, originalImage)
-        XCTAssertNil(model.session)
-        let restarted = try XCTUnwrap(model.beginPractice())
-        await restarted.value
-        XCTAssertNotEqual(model.session?.id, originalID)
-        XCTAssertEqual(model.currentRound, 1)
-        XCTAssertTrue(model.transcript.isEmpty)
-    }
-
-    @MainActor
-    func testInvalidAssessmentAndExitIgnoreOldResponse() async throws {
-        let scenario = try DemoPracticeService().scenario(level: .cet6)
-        let service = ControlledAssessmentService()
-        let model = PracticeViewModel(sceneService: FixedSceneService(task: scenario.task), assessmentService: service)
-        model.level = .cet6
-        await model.chooseLiveSample().value
-        let generation = try XCTUnwrap(model.beginPractice())
-        await generation.value
-        model.transcript = "  "
-        XCTAssertNil(model.submit())
-        XCTAssertNotNil(model.error)
-        model.error = nil
         model.transcript = String(repeating: "a", count: 4001)
         XCTAssertNil(model.submit())
-        XCTAssertNotNil(model.error)
-        model.error = nil
-        model.transcript = scenario.answers[0].transcript
-        let requestTask = try XCTUnwrap(model.submit())
+        for answer in scenario.answers.prefix(2) {
+            model.transcript = answer.transcript
+            model.submit()
+        }
+        model.transcript = scenario.answers[2].transcript
+        let submission = try XCTUnwrap(model.submit())
         let request = try await service.request(at: 0)
-        await service.complete(request, with: .success(scenario.answers[1].assessment))
-        await requestTask.value
+        let invalid = InterviewFeedback(goalResults: [], vocabularyResults: [], suggestions: [],
+                                        summary: "incomplete", exampleAnswer: "Example.")
+        await service.complete(request, with: .success(invalid))
+        await submission.value
         XCTAssertEqual(model.assessmentFailure, .invalidAssessment)
-        XCTAssertEqual(model.step, .practice)
-        XCTAssertTrue(model.session?.attempts.isEmpty == true)
-
+        XCTAssertTrue(model.library.history.isEmpty)
         let retry = try XCTUnwrap(model.submit())
         let pending = try await service.request(at: 1)
         model.finish()
-        await service.complete(pending, with: .success(scenario.answers[0].assessment))
+        await service.complete(pending, with: .success(scenario.feedback))
         await retry.value
         XCTAssertEqual(model.step, .home)
-        XCTAssertNil(model.session)
-        XCTAssertFalse(model.submittingAssessment)
         XCTAssertTrue(model.library.history.isEmpty)
-        XCTAssertTrue(model.library.focusWords.isEmpty)
     }
 
-    @MainActor
-    func testStorageFailureRetainsAcceptedRoundsAndRetriesWithoutModel() async throws {
+    func testStorageFailureRetainsCompleteInterviewForLocalRetry() async throws {
         var canSave = false
         let store = LearningStore(makeContainer: { try LearningStore.makeContainer(inMemory: true) }, commit: { context in
             guard canSave else { throw LearningDataError.unavailable }
             try context.save()
         })
-        let scenario = try DemoPracticeService().scenario(level: .cet4)
-        let service = ControlledAssessmentService()
-        let model = PracticeViewModel(sceneService: FixedSceneService(task: scenario.task), assessmentService: service, library: store)
-        await model.chooseLiveSample().value
-        await (try XCTUnwrap(model.beginPractice())).value
-        for (index, answer) in scenario.answers.enumerated() {
+        let scenario = try DemoPracticeService().interviewScenario(level: .cet4)
+        let service = ControlledInterviewService()
+        let model = PracticeViewModel(sceneService: FixedSceneService(task: scenario.task), interviewService: service, library: store)
+        try await prepare(model)
+        for answer in scenario.answers.prefix(2) {
             model.transcript = answer.transcript
-            let submission = try XCTUnwrap(model.submit())
-            let request = try await service.request(at: index)
-            await service.complete(request, with: .success(answer.assessment))
-            await submission.value
-            XCTAssertEqual(model.pendingLearningCount, index + 1)
-            XCTAssertTrue(store.history.isEmpty)
-            XCTAssertTrue(store.focusWords.isEmpty)
-            if index == 0 {
-                model.finish()
-                XCTAssertTrue(model.confirmUnsavedExit)
-                XCTAssertEqual(model.step, .feedback)
-                model.cancelUnsavedExit()
-                model.retryPractice()
-            }
+            model.submit()
         }
+        model.transcript = scenario.answers[2].transcript
+        let submission = try XCTUnwrap(model.submit())
+        let request = try await service.request(at: 0)
+        await service.complete(request, with: .success(scenario.feedback))
+        await submission.value
         XCTAssertEqual(model.step, .result)
-        XCTAssertEqual(model.comparison?.secondWordCount, 4)
+        XCTAssertEqual(model.pendingLearningCount, 1)
+        XCTAssertTrue(store.history.isEmpty)
+        model.finish()
+        XCTAssertTrue(model.confirmUnsavedExit)
+        model.cancelUnsavedExit()
         canSave = true
         model.retryLearningSave()
         XCTAssertEqual(model.pendingLearningCount, 0)
-        XCTAssertEqual(store.history.count, 1)
-        XCTAssertEqual(store.history.first?.rounds.count, 2)
-        XCTAssertEqual(store.focusWords.count, 3)
-        XCTAssertTrue(store.focusWords.allSatisfy { $0.status == .used })
+        XCTAssertEqual(store.history.first?.interview?.answers.count, 3)
         model.toggleFocusWord("cet:path")
         XCTAssertTrue(store.isFocused("cet:path"))
-        model.toggleFocusWord("cet:path")
-        XCTAssertFalse(store.isFocused("cet:path"))
         model.finish()
         XCTAssertEqual(model.step, .home)
-        XCTAssertEqual(store.history.count, 1)
+    }
+
+    func testAutomaticTranscriptionAfterStoppingRecording() async throws {
+        let scenario = try DemoPracticeService().interviewScenario(level: .cet4)
+        let audio = AudioPracticeService(transcriber: RecordingTranscriber())
+        let model = PracticeViewModel(sceneService: FixedSceneService(task: scenario.task), audio: audio)
+        try await prepare(model)
+        await model.toggleRecording()
+        guard audio.isRecording else { throw XCTSkip(audio.message ?? "Simulator microphone unavailable") }
+        try await Task.sleep(for: .milliseconds(350))
+        await model.toggleRecording()
+        for _ in 0..<100 {
+            if model.transcript == "People are walking along a path." { break }
+            try await Task.sleep(for: .milliseconds(20))
+        }
+        XCTAssertEqual(model.transcript, "People are walking along a path.")
+        let recording = try XCTUnwrap(audio.audioURL)
+        XCTAssertTrue(FileManager.default.fileExists(atPath: recording.path))
+        model.submit()
+        XCTAssertEqual(model.currentRound, 2)
+        XCTAssertNil(audio.audioURL)
+        XCTAssertFalse(FileManager.default.fileExists(atPath: recording.path))
+        model.finish()
     }
 }
 

@@ -116,7 +116,7 @@ final class LearningStore: ObservableObject {
                     throw LearningDataError.invalidSnapshot
                 }
                 let automatic = [VocabularyStatus.missing, .misused, .equivalent].contains(result.status)
-                try updateFocus(word: word, result: result, snapshot: snapshot, insertIfAbsent: automatic, in: context)
+                try updateFocus(word: word, result: result, task: snapshot.task, assessedAt: snapshot.round.assessedAt, insertIfAbsent: automatic, in: context)
             }
         }
     }
@@ -130,17 +130,62 @@ final class LearningStore: ObservableObject {
               try context.fetchCount(FetchDescriptor<PracticeRoundRecord>(predicate: #Predicate { $0.roundKey == roundKey })) == 1
         else { throw LearningDataError.invalidSnapshot }
         try transaction(in: context) {
-            try updateFocus(word: word, result: result, snapshot: snapshot, insertIfAbsent: true, in: context)
+            try updateFocus(word: word, result: result, task: snapshot.task, assessedAt: snapshot.round.assessedAt, insertIfAbsent: true, in: context)
         }
     }
 
-    private func updateFocus(word: SceneVocabulary, result: VocabularyResult, snapshot: AcceptedLearningRound,
+    private func updateFocus(word: SceneVocabulary, result: VocabularyResult, task: SceneTask, assessedAt: Date,
                              insertIfAbsent: Bool, in context: ModelContext) throws {
         let wordId = word.id
         if let existing = try context.fetch(FetchDescriptor<FocusWord>(predicate: #Predicate { $0.wordId == wordId })).first {
-            try existing.update(word: word, result: result, task: snapshot.task, assessedAt: snapshot.round.assessedAt)
+            try existing.update(word: word, result: result, task: task, assessedAt: assessedAt)
         } else if insertIfAbsent {
-            context.insert(try FocusWord(word: word, result: result, task: snapshot.task, assessedAt: snapshot.round.assessedAt))
+            context.insert(try FocusWord(word: word, result: result, task: task, assessedAt: assessedAt))
+        }
+    }
+
+    func saveInterview(_ snapshot: AcceptedInterview) throws {
+        guard snapshot.mode == .live else { return }
+        let context = try requireContext()
+        try snapshot.completed.feedback.validate(against: snapshot.request)
+        let sessionId = snapshot.sessionId
+        if let existing = try context.fetch(FetchDescriptor<PracticeRecord>(predicate: #Predicate { $0.sessionId == sessionId })).first {
+            let stored = try SavedPractice(record: existing)
+            guard stored.task == snapshot.task, stored.interview == snapshot.completed else {
+                throw LearningDataError.invalidSnapshot
+            }
+            return
+        }
+        try transaction(in: context) {
+            let practice = try PracticeRecord(snapshot)
+            context.insert(practice)
+            for (index, answer) in snapshot.completed.answers.enumerated() {
+                let round = try PracticeRoundRecord(snapshot, answer: answer, index: index)
+                context.insert(round)
+                practice.rounds.append(round)
+            }
+            for result in snapshot.completed.feedback.vocabularyResults {
+                guard let word = snapshot.task.vocabulary.first(where: { $0.id == result.wordId }) else {
+                    throw LearningDataError.invalidSnapshot
+                }
+                let automatic = [VocabularyStatus.missing, .misused, .equivalent].contains(result.status)
+                try updateFocus(word: word, result: result, task: snapshot.task, assessedAt: snapshot.assessedAt,
+                                insertIfAbsent: automatic, in: context)
+            }
+        }
+    }
+
+    func addWord(_ wordId: String, from snapshot: AcceptedInterview) throws {
+        let context = try requireContext()
+        guard snapshot.mode == .live,
+              let word = snapshot.task.vocabulary.first(where: { $0.id == wordId }),
+              let result = snapshot.completed.feedback.vocabularyResults.first(where: { $0.wordId == wordId }),
+              let saved = history.first(where: { $0.id == snapshot.sessionId }),
+              saved.task == snapshot.task, saved.interview == snapshot.completed
+        else { throw LearningDataError.invalidSnapshot }
+        try transaction(in: context) {
+            try updateFocus(word: word, result: result, task: snapshot.task, assessedAt: snapshot.assessedAt,
+                            insertIfAbsent: true, in: context)
         }
     }
 

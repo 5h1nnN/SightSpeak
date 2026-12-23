@@ -167,4 +167,38 @@ final class LearningPersistenceTests: XCTestCase {
         XCTAssertThrowsError(try store.addWord(scenario.task.vocabulary[0].id, from: snapshot))
     }
 
+
+    func testLegacyAndThreeQuestionHistoryReopenTogether() throws {
+        let directory = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let url = directory.appending(path: "Learning.store")
+        let legacy = try DemoPracticeService().scenario(level: .cet4)
+        let old = PracticeSession(task: legacy.task, mode: .live)
+        let interview = try DemoPracticeService().interviewScenario(level: .cet6)
+        var session = InterviewSession(task: interview.task, mode: .live)
+        session.answers = interview.answers
+        let snapshot = AcceptedInterview(session: session, feedback: interview.feedback, thumbnail: nil)
+        do {
+            let store = LearningStore(url: url)
+            let attempt = Attempt(round: 1, transcript: legacy.answers[0].transcript, assessment: legacy.answers[0].assessment)
+            try store.save(AcceptedLearningRound(session: old, attempt: attempt, thumbnail: nil))
+            try store.saveInterview(snapshot)
+            try store.saveInterview(snapshot)
+            XCTAssertEqual(store.history.count, 2)
+        }
+        do {
+            let store = LearningStore(url: url)
+            XCTAssertNil(store.unavailableMessage)
+            let stored = try XCTUnwrap(store.history.first { $0.id == session.id })
+            XCTAssertEqual(stored.interview?.answers, interview.answers)
+            XCTAssertEqual(stored.interview?.feedback, interview.feedback)
+            XCTAssertEqual(stored.roundLabel, "3/3 轮")
+            XCTAssertEqual(store.history.first { $0.id == old.id }?.rounds.count, 1)
+            XCTAssertTrue(store.isFocused("cet:pedestrian"))
+            try store.deletePractice(session.id)
+            XCTAssertEqual(store.history.count, 1)
+            XCTAssertTrue(store.isFocused("cet:pedestrian"))
+        }
+    }
+
 }

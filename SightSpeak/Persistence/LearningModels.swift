@@ -20,13 +20,13 @@ private struct VersionedSnapshot<Value: Codable>: Codable {
 }
 
 enum LearningSnapshotCodec {
-    static func encode<Value: Codable>(_ value: Value) throws -> Data {
-        try JSONEncoder().encode(VersionedSnapshot(version: 1, value: value))
+    static func encode<Value: Codable>(_ value: Value, version: Int = 1) throws -> Data {
+        try JSONEncoder().encode(VersionedSnapshot(version: version, value: value))
     }
 
-    static func decode<Value: Codable>(_ type: Value.Type, from data: Data) throws -> Value {
+    static func decode<Value: Codable>(_ type: Value.Type, from data: Data, version: Int = 1) throws -> Value {
         let snapshot = try JSONDecoder().decode(VersionedSnapshot<Value>.self, from: data)
-        guard snapshot.version == 1 else { throw LearningDataError.unsupportedVersion }
+        guard snapshot.version == version else { throw LearningDataError.unsupportedVersion }
         return snapshot.value
     }
 }
@@ -84,6 +84,35 @@ struct AcceptedLearningRound {
     var roundKey: String { "\(sessionId.uuidString):\(round.round)" }
 }
 
+/// New interviews are saved atomically only after the overall feedback is accepted.
+/// Version 2 round payloads reuse the existing database columns, preserving old stores.
+struct AcceptedInterview {
+    let sessionId: UUID
+    let task: SceneTask
+    let mode: PracticeMode
+    let thumbnail: Data?
+    let completed: CompletedInterview
+    let assessedAt: Date
+
+    init(session: InterviewSession, feedback: InterviewFeedback, thumbnail: Data?, assessedAt: Date = .now) {
+        sessionId = session.id
+        task = session.task
+        mode = session.mode
+        self.thumbnail = thumbnail
+        completed = CompletedInterview(answers: session.answers, feedback: feedback)
+        self.assessedAt = assessedAt
+    }
+
+    var request: InterviewRequest {
+        InterviewRequest(sessionId: sessionId, requestId: UUID(), task: task, answers: completed.answers)
+    }
+}
+
+private struct InterviewRoundPayload: Codable {
+    let questionId: String
+    let feedback: InterviewFeedback?
+}
+
 struct SavedPractice: Identifiable {
     let id: UUID
     let task: SceneTask
@@ -92,6 +121,7 @@ struct SavedPractice: Identifiable {
     let thumbnail: Data?
     let practiceWordIds: Set<String>
     let rounds: [SavedRound]
+    let interview: CompletedInterview?
 
     init(record: PracticeRecord) throws {
         id = record.sessionId
@@ -100,11 +130,27 @@ struct SavedPractice: Identifiable {
         lastAssessedAt = record.lastAssessedAt
         thumbnail = record.thumbnail
         practiceWordIds = Set(record.practiceWordIds)
-        rounds = try record.rounds.sorted { $0.round < $1.round }.map(SavedRound.init(record:))
+        let ordered = record.rounds.sorted { $0.round < $1.round }
         guard record.mode == PracticeMode.live.rawValue, task.level.rawValue == record.level,
-              task.vocabularyVersion == record.vocabularyVersion,
-              (1...2).contains(rounds.count), rounds.map(\.round) == Array(1...rounds.count)
+              task.vocabularyVersion == record.vocabularyVersion, (1...3).contains(ordered.count),
+              ordered.map(\.round) == Array(1...ordered.count)
         else { throw LearningDataError.invalidSnapshot }
+        if ordered.count == 3 {
+            let payloads = try ordered.map {
+                try LearningSnapshotCodec.decode(InterviewRoundPayload.self, from: $0.assessmentData, version: 2)
+            }
+            guard payloads[0].feedback == nil, payloads[1].feedback == nil,
+                  let feedback = payloads[2].feedback else { throw LearningDataError.invalidSnapshot }
+            let answers = zip(ordered, payloads).map {
+                InterviewAnswer(questionId: $0.1.questionId, transcript: $0.0.transcript)
+            }
+            try feedback.validate(against: InterviewRequest(sessionId: id, requestId: UUID(), task: task, answers: answers))
+            interview = CompletedInterview(answers: answers, feedback: feedback)
+            rounds = []
+        } else {
+            rounds = try ordered.map(SavedRound.init(record:))
+            interview = nil
+        }
     }
 
     var comparison: PracticeComparison? {
@@ -112,7 +158,10 @@ struct SavedPractice: Identifiable {
         return PracticeComparison(task: task, first: rounds[0].attempt, second: rounds[1].attempt)
     }
 
-    var isComplete: Bool { rounds.count == 2 }
+    var isComplete: Bool { interview != nil || rounds.count == 2 }
+    var roundLabel: String { interview != nil ? "3/3 轮" : "\(rounds.count)/2 轮" }
+    var latestCoverage: Int { interview?.feedback.coverage ?? rounds.last?.coverage ?? 0 }
+    var latestWordCount: Int { interview?.feedback.correctWords ?? rounds.last?.correctWords ?? 0 }
 }
 
 struct SavedFocusWord: Identifiable {
@@ -167,6 +216,19 @@ final class PracticeRecord {
         thumbnail = snapshot.thumbnail
         practiceWordIds = snapshot.practiceWordIds.sorted()
     }
+
+    init(_ snapshot: AcceptedInterview) throws {
+        sessionId = snapshot.sessionId
+        firstSavedAt = .now
+        lastAssessedAt = snapshot.assessedAt
+        level = snapshot.task.level.rawValue
+        sceneTitle = snapshot.task.title
+        mode = snapshot.mode.rawValue
+        vocabularyVersion = snapshot.task.vocabularyVersion
+        taskData = try LearningSnapshotCodec.encode(snapshot.task)
+        thumbnail = snapshot.thumbnail
+        practiceWordIds = []
+    }
 }
 
 @Model
@@ -186,6 +248,17 @@ final class PracticeRoundRecord {
         transcript = snapshot.round.transcript
         revealedWordIds = snapshot.round.revealedWordIds.sorted()
         assessmentData = try LearningSnapshotCodec.encode(snapshot.round.assessment)
+    }
+
+    init(_ snapshot: AcceptedInterview, answer: InterviewAnswer, index: Int) throws {
+        roundKey = "\(snapshot.sessionId.uuidString):\(index + 1)"
+        round = index + 1
+        assessedAt = snapshot.assessedAt
+        transcript = answer.transcript
+        revealedWordIds = []
+        let payload = InterviewRoundPayload(questionId: answer.questionId,
+                                            feedback: index == 2 ? snapshot.completed.feedback : nil)
+        assessmentData = try LearningSnapshotCodec.encode(payload, version: 2)
     }
 }
 

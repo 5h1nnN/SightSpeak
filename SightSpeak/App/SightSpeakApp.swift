@@ -10,11 +10,11 @@ struct SightSpeakApp: App {
             NavigationStack {
                 Group {
                     switch model.step {
-                    case .home: HomeView(model: model)
+                    case .home: HomeView(model: model, library: model.library)
+                    case .capture: CapturePage(model: model)
                     case .preview: ImageConfirmationView(model: model)
                     case .practice: ExpressionPracticeView(model: model, audio: model.audio)
-                    case .feedback: FeedbackView(model: model, audio: model.audio)
-                    case .result: PracticeResultView(model: model, audio: model.audio)
+                    case .result: InterviewResultView(model: model)
                     }
                 }
                 .background(Color.canvas.ignoresSafeArea())
@@ -22,7 +22,10 @@ struct SightSpeakApp: App {
                 .toolbar {
                     if model.step != .home {
                         ToolbarItem(placement: .topBarLeading) {
-                            Button("退出练习") { model.finish() }
+                            Button(model.step == .capture || model.step == .preview ? "返回" : "退出练习") {
+                                if model.step == .preview { model.returnToCapture() }
+                                else { model.finish() }
+                            }
                                 .font(.subheadline.weight(.medium))
                                 .accessibilityIdentifier("exit-practice")
                         }
@@ -38,7 +41,7 @@ struct SightSpeakApp: App {
                 Button("舍弃未保存的记录", role: .destructive) { model.discardUnsavedAndExit() }
                 Button("继续练习", role: .cancel) { model.cancelUnsavedExit() }
             } message: {
-                Text("已保存的轮次会保留。你也可以先重试本地保存。")
+                Text("可先重试保存本次完整练习。")
             }
             .alert("提示", isPresented: Binding(get: { model.error != nil }, set: { if !$0 { model.error = nil } })) {
                 Button("知道了") { model.error = nil }

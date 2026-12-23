@@ -109,13 +109,12 @@ final class SceneStateTests: XCTestCase {
         XCTAssertEqual(model.session?.task, task)
         XCTAssertEqual(model.session?.mode, .live)
         XCTAssertEqual(model.imageData, image)
-        model.reveal(task.vocabulary[0])
-        XCTAssertEqual(model.revealedWordIds, [task.vocabulary[0].id])
+        XCTAssertEqual(model.currentQuestion, task.goals[0])
+        XCTAssertEqual(model.currentRound, 1)
         model.finish()
         XCTAssertNil(model.session)
         XCTAssertNil(model.imageData)
         XCTAssertNil(model.preparedImage)
-        XCTAssertTrue(model.revealedWordIds.isEmpty)
     }
 
     @MainActor
@@ -154,7 +153,6 @@ final class SceneStateTests: XCTestCase {
         await service.complete(newRequest.requestID, with: .success(empty))
         await next.value
         XCTAssertEqual(model.session?.task, empty)
-        XCTAssertTrue(model.revealedWordIds.isEmpty)
         XCTAssertEqual(model.step, .practice)
     }
 

@@ -1,50 +1,5 @@
 import SwiftUI
 
-struct LearningLibraryLinks: View {
-    @ObservedObject var library: LearningStore
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            Text("我的学习").font(.headline)
-            AdaptiveRow {
-                NavigationLink {
-                    PracticeHistoryView(library: library)
-                } label: {
-                    entry("练习历史", icon: "clock.arrow.circlepath", count: library.history.count)
-                }
-                .buttonStyle(.plain)
-                .accessibilityIdentifier("history-entry")
-                NavigationLink {
-                    FocusVocabularyView(library: library)
-                } label: {
-                    entry("重点单词", icon: "bookmark", count: library.focusWords.count)
-                }
-                .buttonStyle(.plain)
-                .accessibilityIdentifier("focus-entry")
-            }
-            if library.unavailableMessage != nil {
-                LibraryUnavailableView(library: library)
-            }
-        }
-    }
-
-    private func entry(_ title: String, icon: String, count: Int) -> some View {
-        VStack(alignment: .leading, spacing: 8) {
-            HStack {
-                Image(systemName: icon).foregroundStyle(Color.forest)
-                Spacer()
-                Image(systemName: "chevron.right").font(.caption.weight(.semibold)).foregroundStyle(Color.muted)
-            }
-            Text(title).font(.subheadline.weight(.semibold))
-            if library.unavailableMessage == nil {
-                Text("\(count) 项").font(.caption).foregroundStyle(Color.muted)
-            }
-        }
-        .paperCard(padding: 14)
-        .accessibilityElement(children: .combine)
-    }
-}
-
 struct LibraryUnavailableView: View {
     @ObservedObject var library: LearningStore
 
@@ -80,8 +35,8 @@ struct LearningLevelFilter: View {
 
 private enum HistoryCompletion: String, CaseIterable, Identifiable {
     case all = "全部轮次"
-    case partial = "已完成一轮"
-    case complete = "已完成两轮"
+    case partial = "未完成（旧记录）"
+    case complete = "已完成"
 
     var id: String { rawValue }
 
@@ -115,13 +70,15 @@ struct PracticeHistoryView: View {
                 } else {
                     AdaptiveRow {
                         LearningLevelFilter(level: $level, identifier: "history-level-filter")
-                        Picker("完成轮次", selection: $completion) {
-                            ForEach(HistoryCompletion.allCases) { value in
-                                Text(value.rawValue).tag(value)
+                        if library.history.contains(where: { !$0.isComplete }) {
+                            Picker("完成状态", selection: $completion) {
+                                ForEach(HistoryCompletion.allCases) { value in
+                                    Text(value.rawValue).tag(value)
+                                }
                             }
+                            .pickerStyle(.menu)
+                            .accessibilityIdentifier("history-round-filter")
                         }
-                        .pickerStyle(.menu)
-                        .accessibilityIdentifier("history-round-filter")
                     }
                     Label("\(filtered.count) 条练习", systemImage: "list.bullet")
                         .font(.subheadline).foregroundStyle(Color.muted)
@@ -183,7 +140,7 @@ private struct HistoryRow: View {
                 SceneImage(data: record.thumbnail, height: 90)
                     .frame(maxWidth: 110)
                 VStack(alignment: .leading, spacing: 6) {
-                    Text(record.task.title).font(.headline).foregroundStyle(Color.ink)
+                    Text(record.task.title).font(.headline).foregroundStyle(Color.ink).fixedSize(horizontal: false, vertical: true)
                     Text(record.task.level.title).font(.caption.weight(.semibold)).foregroundStyle(Color.forest)
                     Text(record.lastAssessedAt.formatted(date: .abbreviated, time: .shortened))
                         .font(.caption).foregroundStyle(Color.muted)
@@ -191,12 +148,10 @@ private struct HistoryRow: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
                 Image(systemName: "chevron.right").font(.caption.weight(.semibold)).foregroundStyle(Color.muted)
             }
-            StateBadge(label: "已完成 \(record.rounds.count)/2 轮", color: record.isComplete ? .forest : .brown)
-            if let latest = record.rounds.last {
-                let vocabulary = record.task.vocabulary.isEmpty ? "暂无匹配词" : "\(latest.correctWords)/\(record.task.vocabulary.count)"
-                Text("内容覆盖 \(latest.coverage)/\(record.task.goals.count)  ·  目标词 \(vocabulary)")
-                    .font(.caption).foregroundStyle(Color.muted)
-            }
+            StateBadge(label: record.roundLabel, color: record.isComplete ? .forest : .brown)
+            let vocabulary = record.task.vocabulary.isEmpty ? "—" : "\(record.latestWordCount)/\(record.task.vocabulary.count)"
+            Text("内容覆盖 \(record.latestCoverage)/\(record.task.goals.count)  ·  目标词 \(vocabulary)")
+                .font(.caption).foregroundStyle(Color.muted)
         }
         .paperCard()
         .accessibilityElement(children: .combine)
@@ -215,38 +170,42 @@ struct PracticeHistoryDetailView: View {
             VStack(alignment: .leading, spacing: 18) {
                 AdaptiveRow {
                     StateBadge(label: "实时 AI · \(record.task.level.title)", color: .forest)
-                    StateBadge(label: "已完成 \(record.rounds.count)/2 轮", color: record.isComplete ? .forest : .brown)
+                    StateBadge(label: record.roundLabel, color: record.isComplete ? .forest : .brown)
                 }
                 Text(record.task.title).font(.system(.largeTitle, design: .serif).weight(.semibold))
                     .accessibilityIdentifier("history-task-title")
                 Text(record.lastAssessedAt.formatted(date: .abbreviated, time: .shortened))
                     .font(.caption).foregroundStyle(Color.muted)
                 SceneImage(data: record.thumbnail, height: 180, contentMode: .fit)
-                VStack(alignment: .leading, spacing: 8) {
-                    Text("英文任务").font(.headline)
-                    Text(record.task.prompt)
-                    Text("词库版本 \(record.task.vocabularyVersion)").font(.caption).foregroundStyle(Color.muted)
-                    if !record.practiceWordIds.isEmpty {
-                        let words = record.task.vocabulary.filter { record.practiceWordIds.contains($0.id) }
-                        Text("重练词 \(words.map(\.lemma).joined(separator: "、"))").font(.subheadline)
-                    }
-                }.paperCard()
-                if let comparison = record.comparison {
-                    ComparisonMetrics(comparison: comparison, coverageID: "history-coverage", vocabularyID: "history-vocabulary")
+                if let interview = record.interview {
+                    InterviewFeedbackContent(task: record.task, completed: interview)
+                } else {
                     VStack(alignment: .leading, spacing: 8) {
-                        Text("新增正确使用词").font(.headline)
-                        Text(comparison.newWords.isEmpty ? "本轮没有新增正确使用词" :
-                                comparison.newWords.map(\.lemma).joined(separator: "、"))
-                            .foregroundStyle(Color.forest)
+                        Text("英文任务").font(.headline)
+                        Text(record.task.prompt)
+                        Text("词库版本 \(record.task.vocabularyVersion)").font(.caption).foregroundStyle(Color.muted)
+                        if !record.practiceWordIds.isEmpty {
+                            let words = record.task.vocabulary.filter { record.practiceWordIds.contains($0.id) }
+                            Text("重练词 \(words.map(\.lemma).joined(separator: "、"))").font(.subheadline)
+                        }
                     }.paperCard()
-                } else if let round = record.rounds.first {
-                    AdaptiveRow {
-                        MetricCard(title: "内容覆盖", value: "\(round.coverage)/\(record.task.goals.count)", valueID: "history-coverage")
-                        MetricCard(title: "目标词使用", value: record.task.vocabulary.isEmpty ? "--" : "\(round.correctWords)/\(record.task.vocabulary.count)", valueID: "history-vocabulary")
+                    if let comparison = record.comparison {
+                        ComparisonMetrics(comparison: comparison, coverageID: "history-coverage", vocabularyID: "history-vocabulary")
+                        VStack(alignment: .leading, spacing: 8) {
+                            Text("新增正确使用词").font(.headline)
+                            Text(comparison.newWords.isEmpty ? "本轮没有新增正确使用词" :
+                                    comparison.newWords.map(\.lemma).joined(separator: "、"))
+                                .foregroundStyle(Color.forest)
+                        }.paperCard()
+                    } else if let round = record.rounds.first {
+                        AdaptiveRow {
+                            MetricCard(title: "内容覆盖", value: "\(round.coverage)/\(record.task.goals.count)", valueID: "history-coverage")
+                            MetricCard(title: "目标词使用", value: record.task.vocabulary.isEmpty ? "--" : "\(round.correctWords)/\(record.task.vocabulary.count)", valueID: "history-vocabulary")
+                        }
                     }
-                }
-                ForEach(record.rounds) { round in
-                    HistoryRoundView(task: record.task, round: round)
+                    ForEach(record.rounds) { round in
+                        HistoryRoundView(task: record.task, round: round)
+                    }
                 }
             }
             .padding(24)
@@ -376,7 +335,7 @@ struct FocusVocabularyView: View {
                     if filtered.isEmpty {
                         ContentUnavailableView("暂无重点单词", systemImage: "bookmark",
                                                description: Text(library.focusWords.isEmpty
-                                                    ? "实时练习中的遗漏、误用与同义表达词会自动加入，也可手动收藏。"
+                                                    ? "练习中发现的重点词会在这里积累。"
                                                     : "试试其他关键词或等级。"))
                             .accessibilityIdentifier("focus-empty")
                     } else {
@@ -392,11 +351,8 @@ struct FocusVocabularyView: View {
                                             StateBadge(label: item.status.label, color: item.status.color)
                                         }
                                         Text(item.word.meaningZh).font(.subheadline).foregroundStyle(Color.muted)
-                                        Text(item.word.levels.map { $0.title }.joined(separator: " / "))
+                                        Text(item.word.levels.map { $0 == .cet4 ? "CET-4" : "CET-6" }.joined(separator: " / "))
                                             .font(.caption).foregroundStyle(Color.forest)
-                                        Text(item.sceneTitle).font(.caption).foregroundStyle(Color.muted)
-                                        Text(item.lastAssessedAt.formatted(date: .abbreviated, time: .shortened))
-                                            .font(.caption).foregroundStyle(Color.muted)
                                     }
                                     .paperCard()
                                     .accessibilityElement(children: .combine)
@@ -450,7 +406,6 @@ private struct FocusVocabularyDetailView: View {
                     Text(item.word.lemma).font(.system(.largeTitle, design: .serif).weight(.semibold))
                         .accessibilityIdentifier("focus-detail-word")
                     WordCardText(word: item.word)
-                    Text("词库版本 \(item.vocabularyVersion)").font(.caption).foregroundStyle(Color.muted)
                 }.paperCard()
                 VStack(alignment: .leading, spacing: 12) {
                     Text("最近练习").font(.headline)

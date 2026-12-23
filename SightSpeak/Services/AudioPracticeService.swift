@@ -22,6 +22,7 @@ final class AudioPracticeService: NSObject, ObservableObject {
     @Published private(set) var permissionDenied = false
 
     private var recorder: AVAudioRecorder?
+    private var recordingCompletion: (() -> Void)?
     private var player: AVAudioPlayer?
     private var timer: Timer?
     private var ownedFile: URL?
@@ -56,7 +57,7 @@ final class AudioPracticeService: NSObject, ObservableObject {
     var isBusy: Bool { isRecording || isPreparingRecording || isPreparingPlayback || isImporting || isTranscribing }
 
     @discardableResult
-    func startRecording(limit: Int) async -> Bool {
+    func startRecording(limit: Int, onFinished: (() -> Void)? = nil) async -> Bool {
         guard !isBusy else { return false }
         let requestID = UUID()
         recordingRequestID = requestID
@@ -100,6 +101,7 @@ final class AudioPracticeService: NSObject, ObservableObject {
             audioURL = nil
             message = nil
             recorder = newRecorder
+            recordingCompletion = onFinished
             isRecording = true
             elapsed = 0
             startTimer()
@@ -114,8 +116,10 @@ final class AudioPracticeService: NSObject, ObservableObject {
         }
     }
 
-    func stopRecording() {
+    func stopRecording(notifyCompletion: Bool = true) {
         guard let recorder else { return }
+        let completion = recordingCompletion
+        recordingCompletion = nil
         elapsed = max(elapsed, recorder.currentTime)
         recorder.stop()
         stopTimer()
@@ -123,6 +127,7 @@ final class AudioPracticeService: NSObject, ObservableObject {
         audioURL = recorder.url
         self.recorder = nil
         deactivateSession()
+        if notifyCompletion { completion?() }
     }
 
     func selectSample(_ url: URL?) {
@@ -328,7 +333,7 @@ final class AudioPracticeService: NSObject, ObservableObject {
             if !isPlaying { deactivateSession() }
         }
         if isRecording {
-            stopRecording()
+            stopRecording(notifyCompletion: false)
             message = "录音已中断，已有录音可回放或重新录制。"
         } else if isPlaying || isPreparingPlayback {
             stopPlayback()
@@ -354,6 +359,7 @@ final class AudioPracticeService: NSObject, ObservableObject {
         clearRecognition()
         recorder?.stop()
         recorder = nil
+        recordingCompletion = nil
         player?.stop()
         player = nil
         stopTimer()
