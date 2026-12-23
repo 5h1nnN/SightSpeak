@@ -314,6 +314,7 @@ private struct HistoryRoundView: View {
                             VStack(alignment: .leading, spacing: 6) {
                                 AdaptiveRow {
                                     Text(word.lemma).font(.headline)
+                                        .accessibilityIdentifier("history-word-\(round.round)-\(word.id)")
                                     StateBadge(label: result.status.label, color: result.status.color)
                                 }
                                 WordCardText(word: word)

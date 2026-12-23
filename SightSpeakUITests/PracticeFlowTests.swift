@@ -33,7 +33,7 @@ final class PracticeFlowTests: XCTestCase {
         // The imported CC0 photograph has capture date 2012-01-29. Current
         // system PhotosPicker exposes its grid as accessibility images.
         let photo = app.images.matching(identifier: "PXGGridLayout-Info").matching(NSPredicate(format: "label CONTAINS %@ OR label CONTAINS %@", "2012年1月29日", "Jan 29, 2012")).firstMatch
-        if photo.waitForExistence(timeout: 5) {
+        if photo.waitForExistence(timeout: 20) {
             photo.tap()
         } else {
             print("PHOTO_PICKER_HIERARCHY: \(app.debugDescription)")
@@ -57,7 +57,7 @@ final class PracticeFlowTests: XCTestCase {
             let photo = app.images.matching(identifier: "PXGGridLayout-Info").matching(
                 NSPredicate(format: "label CONTAINS %@ OR label CONTAINS %@", chineseDate, englishDate)
             ).firstMatch
-            guard photo.waitForExistence(timeout: 8) else {
+            guard photo.waitForExistence(timeout: 20) else {
                 print("PHOTO_PICKER_HIERARCHY: \(app.debugDescription)")
                 XCTFail("Missing sample photo: \(englishDate)")
                 return
@@ -100,7 +100,7 @@ final class PracticeFlowTests: XCTestCase {
             let photo = app.images.matching(identifier: "PXGGridLayout-Info").matching(
                 NSPredicate(format: "label CONTAINS %@ OR label CONTAINS %@", sample.chineseDate, sample.englishDate)
             ).firstMatch
-            XCTAssertTrue(photo.waitForExistence(timeout: 8), "Missing \(sample.name) in simulator album")
+            XCTAssertTrue(photo.waitForExistence(timeout: 20), "Missing \(sample.name) in simulator album")
             photo.tap()
             XCTAssertTrue(app.staticTexts["照片已准备好"].waitForExistence(timeout: 15))
             XCTAssertTrue(generateLiveTask(in: app, level: sample.level))
@@ -229,7 +229,7 @@ final class PracticeFlowTests: XCTestCase {
         let photo = app.images.matching(identifier: "PXGGridLayout-Info").matching(
             NSPredicate(format: "label CONTAINS %@ OR label CONTAINS %@", "2023年7月11日", "Jul 11, 2023")
         ).firstMatch
-        guard photo.waitForExistence(timeout: 8) else {
+        guard photo.waitForExistence(timeout: 20) else {
             print("PHOTO_PICKER_HIERARCHY: \(app.debugDescription)")
             XCTFail("Missing replacement photo")
             return
@@ -628,26 +628,52 @@ final class PracticeFlowTests: XCTestCase {
     }
 
     /// Run after the online test with the actual local proxy stopped.
+    @MainActor
     func testSavedLibraryOfflineAndIndependentDeletion() async throws {
         let health = URLRequest(url: URL(string: "http://127.0.0.1:8000/health")!, timeoutInterval: 3)
-        if (try? await URLSession.shared.data(for: health)) != nil {
+        if let (_, response) = try? await URLSession.shared.data(for: health),
+           (response as? HTTPURLResponse)?.statusCode == 200 {
             throw XCTSkip("Stop the local model proxy for this offline acceptance.")
         }
         let app = makeApp(persistedLibrary: true)
         continueAfterFailure = false
         app.launch()
+        tap(app.buttons["focus-entry"], in: app)
+        let originalFocusCount = app.staticTexts["focus-count"].label
+        XCTAssertNotEqual(originalFocusCount, "0 个单词")
+        back(from: "重点单词", in: app)
         tap(app.buttons["history-entry"], in: app)
         XCTAssertEqual(app.staticTexts["history-count"].label, "2 条练习")
+        capture(app, named: "M61-offline-history-list")
+        tap(app.buttons["history-level-filter"], in: app)
+        tap(app.buttons["CET-4 四级"], in: app)
+        XCTAssertEqual(app.staticTexts["history-count"].label, "1 条练习")
+        tap(app.buttons["history-level-filter"], in: app)
+        tap(app.buttons["CET-6 六级"], in: app)
+        XCTAssertEqual(app.staticTexts["history-count"].label, "1 条练习")
         tap(app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", "history-row-")).firstMatch, in: app)
         XCTAssertTrue(app.staticTexts["history-transcript-2"].exists)
         capture(app, named: "M61-offline-history")
+        let details = app.buttons["history-word-details-2"]
+        tap(details, in: app)
+        app.swipeUp()
+        capture(app, named: "M61-offline-round-details")
+        let wordStatus = app.staticTexts.matching(NSPredicate(format: "label IN %@", ["正确使用", "同义表达", "尚未使用", "用法需改进", "待确认"])).firstMatch
+        XCTAssertTrue(wordStatus.waitForExistence(timeout: 5), app.debugDescription)
         tap(app.buttons["delete-history"], in: app)
         tap(app.buttons["删除练习记录"], in: app)
+        XCTAssertEqual(app.staticTexts["history-count"].label, "0 条练习")
+        tap(app.buttons["history-level-filter"], in: app)
+        tap(app.buttons["全部等级"], in: app)
         XCTAssertEqual(app.staticTexts["history-count"].label, "1 条练习")
         back(from: "练习历史", in: app)
         tap(app.buttons["focus-entry"], in: app)
-        let count = app.staticTexts["focus-count"].label
-        XCTAssertNotEqual(count, "0 个单词")
+        XCTAssertEqual(app.staticTexts["focus-count"].label, originalFocusCount)
+        tap(app.buttons["focus-level-filter"], in: app)
+        tap(app.buttons["CET-4 四级"], in: app)
+        XCTAssertNotEqual(app.staticTexts["focus-count"].label, "0 个单词")
+        tap(app.buttons["focus-level-filter"], in: app)
+        tap(app.buttons["全部等级"], in: app)
         let row = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", "focus-row-")).firstMatch
         let rowIdentifier = row.identifier
         let lemma = rowIdentifier.components(separatedBy: ":").last ?? ""
@@ -655,26 +681,30 @@ final class PracticeFlowTests: XCTestCase {
         let search = app.searchFields.firstMatch
         tap(search, in: app)
         search.typeText(lemma)
-        XCTAssertTrue(row.waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons[rowIdentifier].waitForExistence(timeout: 5))
         capture(app, named: "M61-offline-focus-search")
-        tap(row, in: app)
+        tap(app.buttons[rowIdentifier], in: app)
         tap(app.buttons["remove-focus-word"], in: app)
         tap(app.buttons["移除"], in: app)
         XCTAssertFalse(app.buttons[rowIdentifier].exists)
-        let cancelSearch = app.buttons.matching(NSPredicate(format: "label == %@ OR label == %@", "Cancel", "取消")).firstMatch
-        if cancelSearch.exists && cancelSearch.isHittable { cancelSearch.tap() }
+        // Reopening the app also verifies that the removal survived a process restart.
+        app.terminate()
+        app.launch()
+        tap(app.buttons["focus-entry"], in: app)
+        let originalCount = try XCTUnwrap(Int(originalFocusCount.split(separator: " ").first.map(String.init) ?? ""))
+        XCTAssertEqual(app.staticTexts["focus-count"].label, "\(originalCount - 1) 个单词")
         back(from: "重点单词", in: app)
         tap(app.buttons["history-entry"], in: app)
         XCTAssertEqual(app.staticTexts["history-count"].label, "1 条练习")
         tap(app.buttons["clear-history"], in: app)
         tap(app.buttons["清空练习历史"], in: app)
-        XCTAssertEqual(app.staticTexts["history-count"].label, "0 条练习")
+        XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "identifier == %@ AND label == %@", "history-count", "0 条练习")).firstMatch.waitForExistence(timeout: 8))
         back(from: "练习历史", in: app)
         tap(app.buttons["focus-entry"], in: app)
-        if app.buttons["clear-focus"].isEnabled {
-            tap(app.buttons["clear-focus"], in: app)
-            tap(app.buttons["清空重点单词"], in: app)
-        }
+        XCTAssertEqual(app.staticTexts["focus-count"].label, "\(originalCount - 1) 个单词")
+        tap(app.buttons["clear-focus"], in: app)
+        tap(app.buttons["清空重点单词"], in: app)
+        XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "identifier == %@ AND label == %@", "focus-count", "0 个单词")).firstMatch.waitForExistence(timeout: 8))
         app.terminate()
         app.launch()
         tap(app.buttons["history-entry"], in: app)
@@ -716,7 +746,7 @@ final class PracticeFlowTests: XCTestCase {
         let photo = app.images.matching(identifier: "PXGGridLayout-Info").matching(
             NSPredicate(format: "label CONTAINS %@ OR label CONTAINS %@", chineseDate, englishDate)
         ).firstMatch
-        XCTAssertTrue(photo.waitForExistence(timeout: 8))
+        XCTAssertTrue(photo.waitForExistence(timeout: 20))
         photo.tap()
         XCTAssertTrue(app.staticTexts["照片已准备好"].waitForExistence(timeout: 15))
     }
@@ -746,6 +776,8 @@ final class PracticeFlowTests: XCTestCase {
     }
 
     private func capture(_ app: XCUIApplication, named name: String) {
+        // Allow the system navigation transition to settle before recording evidence.
+        Thread.sleep(forTimeInterval: 0.4)
         let attachment = XCTAttachment(screenshot: app.screenshot())
         attachment.name = name
         attachment.lifetime = .keepAlways

@@ -26,3 +26,8 @@ __pycache__/
 # Rebuildable local vocabulary index
 model-proxy/vocab/*.sqlite3
 model-proxy/vocab/*.building
+
+# Device-local SwiftData learning databases (including exported test stores)
+*.store
+*.store-shm
+*.store-wal

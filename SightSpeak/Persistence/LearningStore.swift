@@ -32,6 +32,9 @@ final class LearningStore: ObservableObject {
         } else {
             configuration = ModelConfiguration("Learning", schema: schema, isStoredInMemoryOnly: inMemory, cloudKitDatabase: .none)
         }
+        if !configuration.isStoredInMemoryOnly {
+            try FileManager.default.createDirectory(at: configuration.url.deletingLastPathComponent(), withIntermediateDirectories: true)
+        }
         return try ModelContainer(for: schema, configurations: [configuration])
     }
 

@@ -6,9 +6,9 @@ import SwiftData
 final class LearningPersistenceTests: XCTestCase {
     func testDiskReopensWithBothRoundsAndCascadeDeletes() throws {
         let directory = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
-        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: directory) }
-        let url = directory.appending(path: "Learning.store")
+        let url = directory.appending(path: "nested/Learning.store")
+        XCTAssertFalse(FileManager.default.fileExists(atPath: url.deletingLastPathComponent().path))
         let scenario = try DemoPracticeService().scenario(level: .cet6)
         var session = PracticeSession(task: scenario.task, mode: .live)
         let first = scenario.answers[0]
@@ -139,9 +139,17 @@ final class LearningPersistenceTests: XCTestCase {
         XCTAssertEqual(store.focusWords.first { $0.id == "cet:landscape" }?.status, .missing)
         XCTAssertEqual(store.focusWords.first { $0.id == "cet:landscape" }?.vocabularyVersion, "test-v2")
         XCTAssertEqual(store.history.first { $0.id == session.id }?.task.vocabularyVersion, scenario.task.vocabularyVersion)
+
+        let cet4 = try DemoPracticeService().scenario(level: .cet4)
+        let basic = cet4.answers[0]
+        try store.save(AcceptedLearningRound(session: PracticeSession(task: cet4.task, mode: .live),
+            attempt: Attempt(round: 1, transcript: basic.transcript, assessment: basic.assessment), thumbnail: nil))
+        XCTAssertEqual(store.focusWords.filter { $0.id == "cet:distance" }.count, 1)
+        XCTAssertEqual(store.focusWords.first { $0.id == "cet:distance" }?.status, .missing)
+        XCTAssertEqual(store.focusWords.count, 6)
         try store.clearFocusWords()
         XCTAssertTrue(store.focusWords.isEmpty)
-        XCTAssertEqual(store.history.count, 2)
+        XCTAssertEqual(store.history.count, 3)
         XCTAssertEqual(store.history.first { $0.id == session.id }?.task, scenario.task)
         try store.clearHistory()
         XCTAssertTrue(store.history.isEmpty)
