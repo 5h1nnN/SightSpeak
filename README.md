@@ -14,6 +14,8 @@ SightSpeak 是面向中国大学生的 iOS 情景英语词汇与口语训练应�
 
 **选择场景 → 整体描述 → 细节追问 → 细节追问 → 总体反馈与示例 → 历史及重点词**
 
+界面采用清透钴蓝（`#2563EB`）搭配冷白背景与纯白卡片，全局主题在 `SightSpeak/App/Theme.swift` 中定义。[首页](documentation/validation/BlueTheme-home.png) · [拍摄](documentation/validation/BlueTheme-capture.png) · [练习](documentation/validation/BlueTheme-practice.png) · [反馈](documentation/validation/BlueTheme-feedback.png)
+
 ## 技术方案
 
 | 层 | 技术 |
