@@ -13,7 +13,7 @@ struct ScenePhotoControls: View {
         VStack(spacing: 12) {
             if model.loadingImage {
                 HStack {
-                    ProgressView().tint(Color.forest)
+                    ProgressView().tint(Color.brand)
                     Text("正在处理照片…").font(.subheadline)
                     Spacer()
                     Button("取消") { model.cancelImageLoading() }

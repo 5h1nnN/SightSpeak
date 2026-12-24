@@ -141,14 +141,14 @@ private struct HistoryRow: View {
                     .frame(maxWidth: 110)
                 VStack(alignment: .leading, spacing: 6) {
                     Text(record.task.title).font(.headline).foregroundStyle(Color.ink).fixedSize(horizontal: false, vertical: true)
-                    Text(record.task.level.title).font(.caption.weight(.semibold)).foregroundStyle(Color.forest)
+                    Text(record.task.level.title).font(.caption.weight(.semibold)).foregroundStyle(Color.brand)
                     Text(record.lastAssessedAt.formatted(date: .abbreviated, time: .shortened))
                         .font(.caption).foregroundStyle(Color.muted)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 Image(systemName: "chevron.right").font(.caption.weight(.semibold)).foregroundStyle(Color.muted)
             }
-            StateBadge(label: record.roundLabel, color: record.isComplete ? .forest : .brown)
+            StateBadge(label: record.roundLabel, color: record.isComplete ? .brand : .brown)
             let vocabulary = record.task.vocabulary.isEmpty ? "—" : "\(record.latestWordCount)/\(record.task.vocabulary.count)"
             Text("内容覆盖 \(record.latestCoverage)/\(record.task.goals.count)  ·  目标词 \(vocabulary)")
                 .font(.caption).foregroundStyle(Color.muted)
@@ -169,8 +169,8 @@ struct PracticeHistoryDetailView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 18) {
                 AdaptiveRow {
-                    StateBadge(label: "实时 AI · \(record.task.level.title)", color: .forest)
-                    StateBadge(label: record.roundLabel, color: record.isComplete ? .forest : .brown)
+                    StateBadge(label: "实时 AI · \(record.task.level.title)", color: .brand)
+                    StateBadge(label: record.roundLabel, color: record.isComplete ? .brand : .brown)
                 }
                 Text(record.task.title).font(.system(.largeTitle, design: .serif).weight(.semibold))
                     .accessibilityIdentifier("history-task-title")
@@ -195,7 +195,7 @@ struct PracticeHistoryDetailView: View {
                             Text("新增正确使用词").font(.headline)
                             Text(comparison.newWords.isEmpty ? "本轮没有新增正确使用词" :
                                     comparison.newWords.map(\.lemma).joined(separator: "、"))
-                                .foregroundStyle(Color.forest)
+                                .foregroundStyle(Color.brand)
                         }.paperCard()
                     } else if let round = record.rounds.first {
                         AdaptiveRow {
@@ -258,7 +258,7 @@ private struct HistoryRoundView: View {
                                 }
                                 RoundEvidence(round: round.round, evidence: result.evidence, hint: result.hint)
                                 if result.status != .covered {
-                                    Text(goal.reference).font(.caption).foregroundStyle(Color.forest)
+                                    Text(goal.reference).font(.caption).foregroundStyle(Color.brand)
                                 }
                             }
                         }
@@ -295,7 +295,7 @@ private struct HistoryRoundView: View {
                 VStack(alignment: .leading, spacing: 8) {
                     ForEach(Array(round.assessment.suggestions.enumerated()), id: \.offset) { _, suggestion in
                         Text(suggestion.original).font(.subheadline).foregroundStyle(Color.muted)
-                        Text(suggestion.revision).font(.body.weight(.medium)).foregroundStyle(Color.forest)
+                        Text(suggestion.revision).font(.body.weight(.medium)).foregroundStyle(Color.brand)
                         Text(suggestion.explanation).font(.subheadline)
                     }
                     Text(round.assessment.retryPrompt).font(.subheadline).foregroundStyle(Color.muted)
@@ -352,7 +352,7 @@ struct FocusVocabularyView: View {
                                         }
                                         Text(item.word.meaningZh).font(.subheadline).foregroundStyle(Color.muted)
                                         Text(item.word.levels.map { $0 == .cet4 ? "CET-4" : "CET-6" }.joined(separator: " / "))
-                                            .font(.caption).foregroundStyle(Color.forest)
+                                            .font(.caption).foregroundStyle(Color.brand)
                                     }
                                     .paperCard()
                                     .accessibilityElement(children: .combine)
@@ -452,7 +452,7 @@ private struct WordCardText: View {
             .filter { !$0.isEmpty }).joined(separator: " · "))
             .font(.caption).foregroundStyle(Color.muted)
         Text(word.meaningZh).foregroundStyle(Color.ink)
-        Text(word.collocation).font(.subheadline.weight(.semibold)).foregroundStyle(Color.forest)
+        Text(word.collocation).font(.subheadline.weight(.semibold)).foregroundStyle(Color.brand)
         Text(word.example).font(.subheadline)
     }
 }

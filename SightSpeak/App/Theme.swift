@@ -1,13 +1,13 @@
 import SwiftUI
 
 extension Color {
-    static let canvas = Color(red: 0.96, green: 0.96, blue: 0.93)
-    static let ink = Color(red: 0.12, green: 0.20, blue: 0.17)
-    static let forest = Color(red: 0.15, green: 0.33, blue: 0.26)
-    static let leaf = Color(red: 0.85, green: 0.90, blue: 0.80)
-    static let muted = Color(red: 0.36, green: 0.42, blue: 0.37)
-    static let warm = Color(red: 0.91, green: 0.84, blue: 0.65)
-    static let paper = Color(red: 1, green: 1, blue: 0.98)
+    static let canvas = Color(red: 245.0 / 255, green: 248.0 / 255, blue: 252.0 / 255)
+    static let ink = Color(red: 15.0 / 255, green: 23.0 / 255, blue: 42.0 / 255)
+    static let brand = Color(red: 37.0 / 255, green: 99.0 / 255, blue: 235.0 / 255)
+    static let brandSoft = Color(red: 237.0 / 255, green: 243.0 / 255, blue: 1)
+    static let muted = Color(red: 82.0 / 255, green: 100.0 / 255, blue: 122.0 / 255)
+    static let paper = Color.white
+    static let success = Color(red: 22.0 / 255, green: 101.0 / 255, blue: 52.0 / 255)
 }
 
 struct PrimaryButtonStyle: ButtonStyle {
@@ -20,7 +20,7 @@ struct PrimaryButtonStyle: ButtonStyle {
             .padding(.horizontal, 16)
             .padding(.vertical, 16)
             .foregroundStyle(.white)
-            .background(Color.forest, in: RoundedRectangle(cornerRadius: 18))
+            .background(Color.brand, in: RoundedRectangle(cornerRadius: 18))
             .opacity(!isEnabled ? 0.45 : configuration.isPressed ? 0.75 : 1)
     }
 }
@@ -35,8 +35,8 @@ struct SecondaryButtonStyle: ButtonStyle {
             .frame(maxWidth: .infinity)
             .padding(.horizontal, 14)
             .padding(.vertical, verticalPadding)
-            .foregroundStyle(Color.forest)
-            .background(Color.leaf, in: RoundedRectangle(cornerRadius: 15))
+            .foregroundStyle(Color.brand)
+            .background(Color.brandSoft, in: RoundedRectangle(cornerRadius: 15))
             .opacity(!isEnabled ? 0.45 : configuration.isPressed ? 0.75 : 1)
     }
 }
@@ -82,7 +82,8 @@ struct StateBadge: View {
             .padding(.horizontal, 10)
             .padding(.vertical, 6)
             .foregroundStyle(color)
-            .background(color.opacity(0.12), in: Capsule())
+            .background(color.opacity(0.08), in: Capsule())
+            .background(Color.paper, in: Capsule())
     }
 }
 
@@ -100,7 +101,7 @@ struct SceneImage: View, Equatable {
                     .frame(width: geometry.size.width, height: height)
                     .clipped()
             } else {
-                Color.leaf.overlay(Image(systemName: "photo").font(.largeTitle).foregroundStyle(Color.forest))
+                Color.brandSoft.overlay(Image(systemName: "photo").font(.largeTitle).foregroundStyle(Color.brand))
             }
         }
         .frame(height: height)
@@ -113,7 +114,7 @@ struct SceneImage: View, Equatable {
 extension VocabularyStatus {
     var color: Color {
         switch self {
-        case .used: .forest
+        case .used: .success
         case .equivalent: .blue
         case .missing: .brown
         case .misused: .orange
@@ -125,7 +126,7 @@ extension VocabularyStatus {
 extension GoalStatus {
     var color: Color {
         switch self {
-        case .covered: .forest
+        case .covered: .success
         case .missing: .brown
         case .uncertain: .muted
         }

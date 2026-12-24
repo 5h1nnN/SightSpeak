@@ -13,7 +13,7 @@ struct HomeView: View {
                             .font(.system(size: 25, weight: .medium))
                             .foregroundStyle(Color.paper)
                             .frame(width: 48, height: 48)
-                            .background(Color.forest, in: RoundedRectangle(cornerRadius: 16))
+                            .background(Color.brand, in: RoundedRectangle(cornerRadius: 16))
                         VStack(alignment: .leading, spacing: 2) {
                             Text("目之所言").font(.system(.title2, design: .serif).weight(.bold))
                             Text("SightSpeak").font(.caption.weight(.medium)).foregroundStyle(Color.muted)
@@ -22,7 +22,7 @@ struct HomeView: View {
                         Text(model.level == .cet4 ? "CET-4" : "CET-6")
                             .font(.subheadline.weight(.semibold))
                             .padding(.horizontal, 12).padding(.vertical, 8)
-                            .background(Color.leaf, in: Capsule())
+                            .background(Color.brandSoft, in: Capsule())
                     }
                     VStack(alignment: .leading, spacing: 12) {
                         Text("最近练习").font(.title3.bold())
@@ -69,11 +69,11 @@ struct HomeView: View {
                             .font(.system(size: 25, weight: .semibold))
                             .frame(width: 58, height: 58)
                             .foregroundStyle(.white)
-                            .background(Color.forest, in: Circle())
+                            .background(Color.brand, in: Circle())
                         Text("拍摄").font(.caption.weight(.semibold))
                     }
                     .frame(maxWidth: .infinity)
-                    .foregroundStyle(Color.forest)
+                    .foregroundStyle(Color.brand)
                 }
                 .buttonStyle(.plain)
                 .accessibilityIdentifier("capture-entry")
@@ -100,7 +100,7 @@ struct HomeView: View {
             Image(systemName: icon).font(.system(size: 23, weight: .medium))
             Text(title).font(.caption.weight(.medium))
         }
-        .foregroundStyle(Color.forest)
+        .foregroundStyle(Color.brand)
         .frame(maxWidth: .infinity, minHeight: 50)
         .contentShape(Rectangle())
     }
@@ -118,7 +118,7 @@ private struct RecentPracticeCard: View {
                         .font(.system(.title2, design: .serif).weight(.semibold))
                         .fixedSize(horizontal: false, vertical: true)
                     Text(record.task.level.title + " · " + record.roundLabel)
-                        .font(.subheadline.weight(.medium)).foregroundStyle(Color.forest)
+                        .font(.subheadline.weight(.medium)).foregroundStyle(Color.brand)
                     Text(record.lastAssessedAt.formatted(date: .abbreviated, time: .shortened))
                         .font(.caption).foregroundStyle(Color.muted)
                 }
@@ -153,8 +153,8 @@ struct CapturePage: View {
                                     if model.level == level { Image(systemName: "checkmark.circle.fill") }
                                 }
                                 .padding(16)
-                                .foregroundStyle(model.level == level ? Color.paper : Color.forest)
-                                .background(model.level == level ? Color.forest : Color.paper,
+                                .foregroundStyle(model.level == level ? Color.paper : Color.brand)
+                                .background(model.level == level ? Color.brand : Color.paper,
                                             in: RoundedRectangle(cornerRadius: 16))
                             }
                             .buttonStyle(.plain)
@@ -166,11 +166,11 @@ struct CapturePage: View {
                 VStack(spacing: 12) {
                     Image(systemName: "viewfinder")
                         .font(.system(size: 58, weight: .light))
-                        .foregroundStyle(Color.forest)
+                        .foregroundStyle(Color.brand)
                     Text("选择一个场景").font(.headline)
                 }
                 .frame(maxWidth: .infinity, minHeight: 176)
-                .background(Color.leaf.opacity(0.65), in: RoundedRectangle(cornerRadius: 24))
+                .background(Color.brandSoft.opacity(0.65), in: RoundedRectangle(cornerRadius: 24))
                 ScenePhotoControls(model: model, replacing: false)
                 VStack(alignment: .leading, spacing: 12) {
                     Text("试练场景").font(.headline)

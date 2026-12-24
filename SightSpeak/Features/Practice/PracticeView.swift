@@ -7,13 +7,13 @@ struct ImageConfirmationView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 18) {
                 HStack {
-                    StateBadge(label: model.level.title, color: .forest)
+                    StateBadge(label: model.level.title, color: .brand)
                     if model.isDemo { StateBadge(label: "内置示范", color: .muted) }
                 }
                 SceneImage(data: model.imageData, height: 340, contentMode: .fit).equatable()
                 if model.generatingScene {
                     HStack {
-                        ProgressView().tint(Color.forest)
+                        ProgressView().tint(Color.brand)
                         Text("正在准备问题…").font(.subheadline)
                         Spacer()
                         Button("取消") { model.cancelGeneration() }
@@ -69,16 +69,16 @@ struct ExpressionPracticeView: View {
                     VStack(alignment: .leading, spacing: 24) {
                         HStack {
                             Text("第 \(model.currentRound) / 3 轮")
-                                .font(.subheadline.weight(.semibold)).foregroundStyle(Color.forest)
+                                .font(.subheadline.weight(.semibold)).foregroundStyle(Color.brand)
                                 .accessibilityIdentifier("practice-round")
                             Spacer()
-                            StateBadge(label: session.mode.label, color: .forest)
+                            StateBadge(label: session.mode.label, color: .brand)
                                 .accessibilityIdentifier("scene-mode")
                         }
                         HStack(spacing: 5) {
                             ForEach(1...3, id: \.self) { round in
                                 Capsule()
-                                    .fill(round <= model.currentRound ? Color.forest : Color.leaf)
+                                    .fill(round <= model.currentRound ? Color.brand : Color.brandSoft)
                                     .frame(height: 4)
                             }
                         }
@@ -120,7 +120,7 @@ struct ExpressionPracticeView: View {
         VStack(alignment: .leading, spacing: 9) {
             if model.submittingAssessment {
                 HStack {
-                    ProgressView().tint(Color.forest)
+                    ProgressView().tint(Color.brand)
                     Text("正在生成反馈…").font(.subheadline)
                     Spacer()
                     Button("取消") { model.cancelAssessment() }.accessibilityIdentifier("cancel-assessment")
@@ -133,7 +133,7 @@ struct ExpressionPracticeView: View {
                 }
             } else if audio.isTranscribing {
                 HStack {
-                    ProgressView().tint(Color.forest)
+                    ProgressView().tint(Color.brand)
                     Text("正在转写…").font(.subheadline)
                     Spacer()
                     Button("取消") { audio.cancelTranscription() }.accessibilityIdentifier("cancel-transcription")
@@ -184,8 +184,8 @@ struct ExpressionPracticeView: View {
                     Image(systemName: audio.isRecording ? "stop.fill" : "mic.fill")
                         .font(.system(size: 19, weight: .semibold))
                         .frame(width: 46, height: 46)
-                        .foregroundStyle(audio.isRecording ? .white : Color.forest)
-                        .background(audio.isRecording ? Color.red : Color.leaf, in: Circle())
+                        .foregroundStyle(audio.isRecording ? .white : Color.brand)
+                        .background(audio.isRecording ? Color.red : Color.brandSoft, in: Circle())
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel(audio.isRecording ? "停止录音并转写" : "开始录音")
@@ -211,7 +211,7 @@ struct ExpressionPracticeView: View {
                         .font(.system(size: 20, weight: .bold))
                         .frame(width: 46, height: 46)
                         .foregroundStyle(.white)
-                        .background(canSend ? Color.forest : Color.muted.opacity(0.5), in: Circle())
+                        .background(canSend ? Color.brand : Color.muted.opacity(0.5), in: Circle())
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel("发送回答")

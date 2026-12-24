@@ -32,7 +32,7 @@ struct SightSpeakApp: App {
                     }
                 }
             }
-            .tint(Color.forest)
+            .tint(Color.brand)
             .onChange(of: scenePhase) { _, phase in
                 if phase == .background { model.audio.interrupt() }
             }

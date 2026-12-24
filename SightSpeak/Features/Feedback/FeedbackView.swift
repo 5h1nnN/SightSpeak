@@ -8,7 +8,7 @@ struct InterviewResultView: View {
             ScrollView {
                 if let session = model.session, let feedback = session.feedback {
                     VStack(alignment: .leading, spacing: 18) {
-                        StateBadge(label: "\(session.mode.label) · 3/3 轮", color: .forest)
+                        StateBadge(label: "\(session.mode.label) · 3/3 轮", color: .brand)
                             .accessibilityIdentifier("result-mode")
                         if session.mode == .live { LearningSaveStatus(model: model) }
                         InterviewFeedbackContent(task: session.task,
@@ -47,7 +47,7 @@ struct InterviewFeedbackContent: View {
                 MetricCard(title: "目标词使用", value: task.vocabulary.isEmpty ? "—" : "\(feedback.correctWords)/\(task.vocabulary.count)", valueID: "vocabulary-metric")
             }
             VStack(alignment: .leading, spacing: 10) {
-                Label("示例回答", systemImage: "sparkles").font(.headline).foregroundStyle(Color.forest)
+                Label("示例回答", systemImage: "sparkles").font(.headline).foregroundStyle(Color.brand)
                 Text(feedback.exampleAnswer)
                     .font(.system(.title3, design: .serif))
                     .fixedSize(horizontal: false, vertical: true)
@@ -71,7 +71,7 @@ struct InterviewFeedbackContent: View {
                                 StateBadge(label: result.status.label, color: result.status.color)
                             }
                             Text(word.meaningZh).font(.subheadline)
-                            Text(word.collocation).font(.subheadline.weight(.medium)).foregroundStyle(Color.forest)
+                            Text(word.collocation).font(.subheadline.weight(.medium)).foregroundStyle(Color.brand)
                             if let hint = result.hint { Text(hint).font(.subheadline).foregroundStyle(Color.muted) }
                             DisclosureGroup("例句与依据") {
                                 VStack(alignment: .leading, spacing: 8) {
@@ -100,7 +100,7 @@ struct InterviewFeedbackContent: View {
                     ForEach(Array(feedback.suggestions.enumerated()), id: \.offset) { _, item in
                         VStack(alignment: .leading, spacing: 5) {
                             Text(item.original).font(.subheadline).foregroundStyle(Color.muted)
-                            Text(item.revision).font(.body.weight(.medium)).foregroundStyle(Color.forest)
+                            Text(item.revision).font(.body.weight(.medium)).foregroundStyle(Color.brand)
                             Text(item.explanation).font(.subheadline)
                         }
                     }
@@ -143,7 +143,7 @@ struct MetricCard: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             Text(title).font(.caption.weight(.semibold)).foregroundStyle(Color.muted)
-            Text(value).font(.system(.title2, design: .rounded).weight(.bold)).foregroundStyle(Color.forest)
+            Text(value).font(.system(.title2, design: .rounded).weight(.bold)).foregroundStyle(Color.brand)
                 .fixedSize(horizontal: false, vertical: true)
                 .accessibilityIdentifier(valueID ?? title)
             if let subtitle { Text(subtitle).font(.caption).foregroundStyle(Color.muted) }
@@ -206,7 +206,7 @@ struct LearningSaveStatus: View {
         } else {
             Label("已保存至练习历史", systemImage: "checkmark.circle.fill")
                 .font(.caption.weight(.medium))
-                .foregroundStyle(Color.forest)
+                .foregroundStyle(Color.brand)
                 .accessibilityIdentifier("learning-saved")
         }
     }
@@ -224,7 +224,7 @@ struct FocusWordButton: View {
         } label: {
             Label(saved ? "已加入重点单词" : "加入重点单词", systemImage: saved ? "bookmark.fill" : "bookmark")
                 .font(.subheadline.weight(.medium))
-                .foregroundStyle(Color.forest)
+                .foregroundStyle(Color.brand)
                 .frame(minHeight: 44, alignment: .leading)
         }
         .buttonStyle(.plain)
