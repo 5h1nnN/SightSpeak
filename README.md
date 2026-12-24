@@ -16,20 +16,20 @@ SightSpeak 是面向中国大学生的 iOS 情景英语词汇与口语训练应�
 
 ## 技术方案
 
-| 层 | 计划采用的技术 |
+| 层 | 技术 |
 | --- | --- |
-| iOS 客户端 | SwiftUI、Swift、MVVM，初始部署目标 iOS 17+ |
+| iOS 客户端 | SwiftUI、Swift、MVVM，最低部署目标 iOS 17+ |
 | 媒体与语音 | AVFoundation、PhotosUI、Core Graphics / Image I/O、Speech、本机 whisper.cpp 英语转写 |
 | 并发与网络 | Swift Concurrency、DispatchQueue、URLSession、Codable |
 | 本地学习记录 | SwiftData 存储历史评价与重点单词，支持离线查看和本地管理 |
 | 模型代理服务 | Python、FastAPI、SQLite |
 | AI | 同济 AGI 服务（Qwen4-35B-A3B）、四/六级词库检索增强生成（RAG）、结构化反馈 |
 
-项目将覆盖课程技术要求中的 **b（AI）、d（多线程与网络）、e（图像/音视频）**。
+项目实现课程技术要求中的 **b（AI）、d（多线程与网络）、e（图像/音视频）**。
 
 ## 项目状态
 
-M0–M6.1 已完成；原始双轮练习、持久化及语音转写修复记录见下方文档。M6.2 技术验收已完成，当前主流程改为三轮顺序问答及最终总体评价，首页采用历史 / 拍摄 / 单词固定底栏与最近练习卡片。模拟器本机 Whisper 自动转写、真实 CET 词库与同济模型、SwiftData 本地存储继续沿用，旧练习历史可回顾。真人试用仍留待后续，下一阶段为 M7 答辩交付。
+M0–M6.1 已完成；原始双轮练习、持久化及语音转写修复记录见下方文档。M6.2 技术验收已完成，当前主流程改为三轮顺序问答及最终总体评价，首页采用历史 / 拍摄 / 单词固定底栏与最近练习卡片。模拟器本机 Whisper 自动转写、真实 CET 词库与同济模型、SwiftData 本地存储继续沿用，旧练习历史可回顾。M7 答辩材料和当日模拟器复验已完成（27 项服务端测试及 36 项客户端测试通过），真人试用和正式现场答辩留待后续。
 
 ## 项目文档
 
@@ -47,7 +47,21 @@ M0–M6.1 已完成；原始双轮练习、持久化及语音转写修复记录�
 | [M6.1 验证记录](documentation/M6.1验证记录.md) | SwiftData 持久化、两组实时评价、重点词、重启离线读取与独立删除验收 |
 | [语音转写修复记录](documentation/语音转写修复记录.md) | 系统 Speech 初始化失败复现、本机模型转写与模拟器成功验证 |
 | [M6.2 验证记录](documentation/M6.2验证记录.md) | 三轮问答、固定底栏、自动转写及历史兼容 |
+| [M7 验证记录](documentation/M7验证记录.md) | 最终三组真实练习复验、请求等待、技术证据及答辩材料 |
+| [答辩幻灯片](documentation/答辩材料/SightSpeak-五分钟答辩.pdf) | 八页离线 PDF，整体答辩含软件演示控制在 5 分钟内 |
+| [五分钟答辩讲稿](documentation/答辩材料/五分钟答辩讲稿.md) | 时间轴、客户画像、架构、AI 辅助与竞品比较、三组英文表达 |
+| [演示检查清单](documentation/答辩材料/演示检查清单.md) | 答辩前环境准备、时间切换和备用截图 |
 | [AGENTS.md](AGENTS.md) | 仓库开发与协作指引 |
+
+## 工程结构
+
+| 目录 | 内容 |
+| --- | --- |
+| `SightSpeak/` | SwiftUI 页面、练习会话、模型接口、图像和音频服务、SwiftData 存储 |
+| `SightSpeak.xcodeproj/` | Xcode 工程及共享运行 scheme |
+| `SightSpeakTests/`、`SightSpeakUITests/` | 单元测试和 iPhone 模拟器 UI 验收 |
+| `model-proxy/` | FastAPI 代理、提示词、SQLite 词库源文件、导入脚本及服务端测试 |
+| `documentation/` | 设计、实施计划、素材来源、各阶段技术验收、答辩幻灯片和讲稿 |
 
 ## 开发环境
 

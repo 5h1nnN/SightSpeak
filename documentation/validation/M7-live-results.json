@@ -1,0 +1,553 @@
+{
+  "date": "2026-12-24",
+  "device": "iPhone 18 Pro / iOS 27.2",
+  "source": "Isolated XCUITest store, public photographs and scripted answers; timings from XCUITest action timestamps to successful navigation check (includes UI polling).",
+  "recordCount": 3,
+  "roundCount": 9,
+  "focusWordCount": 3,
+  "practices": [
+    {
+      "case": "park",
+      "level": "CET6",
+      "title": "People Walking in a Grassy Park Field",
+      "vocabularyVersion": "ecdict-wordtyper-2.0.0-b5790ca",
+      "goals": [
+        {
+          "reference": "People are walking across a wide open grassy field.",
+          "id": "g1",
+          "hint": "What can you see in this picture?"
+        },
+        {
+          "reference": "A group of people walks along the middle path with dogs.",
+          "id": "g2",
+          "hint": "What are the people in the middle of the field doing?"
+        },
+        {
+          "reference": "Low hills are faintly visible in the far distance under a hazy sky.",
+          "id": "g3",
+          "hint": "What can you see far away in the background?"
+        }
+      ],
+      "vocabulary": [
+        {
+          "wordId": "cet:meadow",
+          "lemma": "meadow",
+          "observationIds": [
+            "o1"
+          ],
+          "meaningZh": "草地, 牧场",
+          "example": "A wide meadow of green and dry brown grass covers most of the park.",
+          "levels": [
+            "CET4",
+            "CET6"
+          ],
+          "collocation": "a wide open meadow",
+          "partOfSpeech": "n"
+        },
+        {
+          "wordId": "cet:path",
+          "lemma": "path",
+          "observationIds": [
+            "o2"
+          ],
+          "meaningZh": "路径, 小路, 道路, 途径, 路线, 轨道",
+          "example": "A paved path runs across the foreground while another path winds through the field.",
+          "levels": [
+            "CET4",
+            "CET6"
+          ],
+          "collocation": "a paved walking path",
+          "partOfSpeech": "n"
+        },
+        {
+          "example": "Three people stroll along the middle path with their dogs.",
+          "levels": [
+            "CET6"
+          ],
+          "collocation": "stroll along the path",
+          "lemma": "stroll",
+          "partOfSpeech": "v",
+          "meaningZh": "闲逛, 漫步",
+          "observationIds": [
+            "o3"
+          ],
+          "wordId": "cet:stroll"
+        },
+        {
+          "example": "Faint hills rise along the horizon beneath a pale, hazy sky.",
+          "levels": [
+            "CET4",
+            "CET6"
+          ],
+          "collocation": "on the horizon",
+          "lemma": "horizon",
+          "partOfSpeech": "n",
+          "meaningZh": "地平线, 眼界, (天)视地平",
+          "observationIds": [
+            "o7"
+          ],
+          "wordId": "cet:horizon"
+        },
+        {
+          "example": "The open field, the paths and the distant hills form a quiet landscape.",
+          "levels": [
+            "CET6"
+          ],
+          "collocation": "a quiet landscape",
+          "lemma": "landscape",
+          "partOfSpeech": "n",
+          "meaningZh": "风景, 山水, 风景画",
+          "observationIds": [
+            "o1",
+            "o7"
+          ],
+          "wordId": "cet:landscape"
+        }
+      ],
+      "answers": [
+        {
+          "round": 1,
+          "questionId": "g1",
+          "text": "I can see several people walking along a path in a large park."
+        },
+        {
+          "round": 2,
+          "questionId": "g2",
+          "text": "The paved path crosses a wide grassy meadow and some pedestrians are strolling with dogs."
+        },
+        {
+          "round": 3,
+          "questionId": "g3",
+          "text": "Low hills are visible in the distance under a hazy sky, and a picnic table stands near the grass."
+        }
+      ],
+      "feedback": {
+        "goalResults": [
+          {
+            "evidence": "several people walking along a path in a large park",
+            "goalId": "g1",
+            "status": "covered"
+          },
+          {
+            "evidence": "some pedestrians are strolling with dogs",
+            "goalId": "g2",
+            "status": "covered"
+          },
+          {
+            "evidence": "Low hills are visible in the distance under a hazy sky",
+            "goalId": "g3",
+            "status": "covered"
+          }
+        ],
+        "suggestions": [
+          {
+            "explanation": "large park 比较笼统，用 wide grassy field 更贴合画面中开阔草地的实际景象，也更具体。",
+            "original": "several people walking along a path in a large park",
+            "revision": "several people walking along a path across a wide grassy field"
+          },
+          {
+            "explanation": "桌子一般放在草地边缘而非\"靠近草地\"，用 sits at the edge of the grass 更自然，且 sit 描述无生命物体位置更常见。",
+            "original": "a picnic table stands near the grass",
+            "revision": "a picnic table sits at the edge of the grass"
+          }
+        ],
+        "vocabularyResults": [
+          {
+            "wordId": "cet:meadow",
+            "evidence": "a wide grassy meadow",
+            "status": "used"
+          },
+          {
+            "wordId": "cet:path",
+            "evidence": "The paved path crosses a wide grassy meadow",
+            "status": "used"
+          },
+          {
+            "wordId": "cet:stroll",
+            "evidence": "strolling with dogs",
+            "status": "used"
+          },
+          {
+            "wordId": "cet:horizon",
+            "status": "missing",
+            "hint": "horizon 指天空与地面相接的\"地平线\"，可说 \"Faint hills rise along the horizon beneath a hazy sky\"；只说 in the distance 只表示\"远处\"，不等于 horizon。"
+          },
+          {
+            "wordId": "cet:landscape",
+            "status": "missing",
+            "hint": "landscape 用来概括整体\"风景、景色\"，可说 \"The open field and the distant hills form a quiet landscape\"，用它把画面元素收拢成一句总评。"
+          }
+        ],
+        "summary": "三个问题的核心信息都表达清楚了：能看出有人在开阔场地行走、中间小路上有人带狗散步、远处小山在薄雾天空下隐约可见，meadow、path、strolling 也用得准确自然。主要改进点：一是用词可以更精确（wide grassy field 比 large park 更贴合画面），二是可以补上 horizon 和 landscape 这类词，把分散的景物收拢成整体景色的描述。",
+        "exampleAnswer": "A wide meadow of green and dry brown grass stretches across the scene, crossed by a paved walking path. Three people stroll along the middle path with their dogs, while a few others gather near a small structure on the right. Far away, faint hills rise along the horizon beneath a pale, hazy sky, and a picnic table sits at the lower right edge of this quiet landscape."
+      },
+      "coverage": "3/3",
+      "wordUse": "3/5",
+      "sceneUISeconds": 11.76,
+      "feedbackUISeconds": 12.87
+    },
+    {
+      "case": "study",
+      "level": "CET4",
+      "title": "Desk with Laptop and Lamp",
+      "vocabularyVersion": "ecdict-wordtyper-2.0.0-b5790ca",
+      "goals": [
+        {
+          "hint": "What can you see in this picture?",
+          "id": "g1",
+          "reference": "An open laptop sits on a wooden desk."
+        },
+        {
+          "hint": "What is standing next to the laptop?",
+          "id": "g2",
+          "reference": "A black desk lamp with a long adjustable arm stands beside the laptop."
+        },
+        {
+          "hint": "What is on the right side of the desk?",
+          "id": "g3",
+          "reference": "Several books are stacked on the right side of the desk."
+        }
+      ],
+      "vocabulary": [
+        {
+          "observationIds": [
+            "o2"
+          ],
+          "wordId": "cet:lamp",
+          "partOfSpeech": "n",
+          "levels": [
+            "CET4",
+            "CET6"
+          ],
+          "collocation": "desk lamp",
+          "example": "A black desk lamp stands to the left of the laptop.",
+          "lemma": "lamp",
+          "meaningZh": "灯"
+        },
+        {
+          "observationIds": [
+            "o1"
+          ],
+          "wordId": "cet:keyboard",
+          "partOfSpeech": "n",
+          "levels": [
+            "CET4",
+            "CET6"
+          ],
+          "collocation": "laptop keyboard",
+          "example": "The open laptop has a black keyboard.",
+          "lemma": "keyboard",
+          "meaningZh": "键盘"
+        },
+        {
+          "observationIds": [
+            "o3"
+          ],
+          "wordId": "cet:stack",
+          "partOfSpeech": "n",
+          "levels": [
+            "CET4",
+            "CET6"
+          ],
+          "collocation": "a stack of books",
+          "example": "A stack of books sits on the right side of the desk.",
+          "lemma": "stack",
+          "meaningZh": "堆叠"
+        },
+        {
+          "observationIds": [
+            "o4"
+          ],
+          "wordId": "cet:document",
+          "partOfSpeech": "n",
+          "levels": [
+            "CET4",
+            "CET6"
+          ],
+          "collocation": "loose documents",
+          "example": "Loose documents are spread across the desk surface.",
+          "lemma": "document",
+          "meaningZh": "文件"
+        },
+        {
+          "observationIds": [
+            "o1"
+          ],
+          "wordId": "cet:wooden",
+          "partOfSpeech": "a",
+          "levels": [
+            "CET4",
+            "CET6"
+          ],
+          "collocation": "wooden desk",
+          "example": "The laptop rests on a wooden desk.",
+          "lemma": "wooden",
+          "meaningZh": "木制的"
+        }
+      ],
+      "answers": [
+        {
+          "round": 1,
+          "questionId": "g1",
+          "text": "There is a laptop, a lamp and some books on a wooden desk."
+        },
+        {
+          "round": 2,
+          "questionId": "g2",
+          "text": "The open laptop has a dark screen and a keyboard. A black lamp stands to its left."
+        },
+        {
+          "round": 3,
+          "questionId": "g3",
+          "text": "Stacks of books and loose documents are beside the computer near a plain white wall."
+        }
+      ],
+      "feedback": {
+        "exampleAnswer": "In this picture, an open laptop with a black keyboard sits on a wooden desk. A black desk lamp with a long adjustable arm stands to the left of the laptop. On the right side of the desk, there are stacks of books and some loose documents, with a plain white wall behind them.",
+        "goalResults": [
+          {
+            "status": "covered",
+            "goalId": "g1",
+            "evidence": "a laptop, a lamp and some books on a wooden desk"
+          },
+          {
+            "status": "covered",
+            "goalId": "g2",
+            "evidence": "A black lamp stands to its left."
+          },
+          {
+            "status": "uncertain",
+            "goalId": "g3",
+            "hint": "你提到了书堆，但没有说明它在桌子的右侧；请用 on the right side of the desk 明确方位。",
+            "evidence": "Stacks of books and loose documents are beside the computer"
+          }
+        ],
+        "vocabularyResults": [
+          {
+            "status": "used",
+            "wordId": "cet:lamp",
+            "evidence": "A black lamp stands to its left."
+          },
+          {
+            "status": "used",
+            "wordId": "cet:keyboard",
+            "evidence": "The open laptop has a dark screen and a keyboard."
+          },
+          {
+            "status": "used",
+            "wordId": "cet:stack",
+            "evidence": "Stacks of books"
+          },
+          {
+            "status": "used",
+            "wordId": "cet:document",
+            "evidence": "loose documents"
+          },
+          {
+            "status": "used",
+            "wordId": "cet:wooden",
+            "evidence": "a wooden desk"
+          }
+        ],
+        "suggestions": [
+          {
+            "revision": "On the right side of the desk, there are stacks of books and some loose documents against a plain white wall.",
+            "original": "Stacks of books and loose documents are beside the computer near a plain white wall.",
+            "explanation": "beside the computer 方位太模糊，用 on the right side of the desk 能准确回答“右边有什么”。"
+          },
+          {
+            "revision": "A black desk lamp with a long adjustable arm stands to its left.",
+            "original": "A black lamp stands to its left.",
+            "explanation": "desk lamp 是更自然的搭配，补充 long adjustable arm 可让描述更具体。"
+          }
+        ],
+        "summary": "你的回答覆盖了主要场景信息，wooden desk、keyboard、lamp、stacks of books、loose documents 等目标词都用得准确自然。最需要改进的是方位表达：描述右侧物品时请明确说 on the right side of the desk，避免用 beside the computer 这类模糊说法。"
+      },
+      "coverage": "2/3",
+      "wordUse": "5/5",
+      "sceneUISeconds": 11.76,
+      "feedbackUISeconds": 8.67
+    },
+    {
+      "case": "food",
+      "level": "CET6",
+      "title": "Rice and a Savoury Dish on a Shared Table",
+      "vocabularyVersion": "ecdict-wordtyper-2.0.0-b5790ca",
+      "goals": [
+        {
+          "hint": "What can you see in this picture?",
+          "id": "g1",
+          "reference": "Plates of white rice with a cooked dish are laid out on a table where a person is seated."
+        },
+        {
+          "hint": "What is served between the two mounds of rice?",
+          "id": "g2",
+          "reference": "A cooked mixture of green pepper, onions and reddish sauce sits between the rice mounds."
+        },
+        {
+          "hint": "How is the person across the table dressed?",
+          "id": "g3",
+          "reference": "A person wearing a red patterned shirt sits across the table with a hand near the plate."
+        }
+      ],
+      "vocabulary": [
+        {
+          "collocation": "sliced onions",
+          "lemma": "onion",
+          "partOfSpeech": "n",
+          "meaningZh": "洋葱",
+          "observationIds": [
+            "o2"
+          ],
+          "example": "Sliced onions are cooked together with green pepper in the dish.",
+          "wordId": "cet:onion",
+          "levels": [
+            "CET4",
+            "CET6"
+          ]
+        },
+        {
+          "collocation": "a cooked mixture",
+          "lemma": "mixture",
+          "partOfSpeech": "n",
+          "meaningZh": "混合物",
+          "observationIds": [
+            "o2"
+          ],
+          "example": "A cooked mixture of vegetables is placed between the two mounds of rice.",
+          "wordId": "cet:mixture",
+          "levels": [
+            "CET4",
+            "CET6"
+          ]
+        },
+        {
+          "collocation": "a reddish sauce",
+          "lemma": "sauce",
+          "partOfSpeech": "n",
+          "meaningZh": "调味汁",
+          "observationIds": [
+            "o2"
+          ],
+          "example": "The vegetables are coated in a thick reddish sauce.",
+          "wordId": "cet:sauce",
+          "levels": [
+            "CET4",
+            "CET6"
+          ]
+        },
+        {
+          "collocation": "a yellowish liquid",
+          "lemma": "liquid",
+          "partOfSpeech": "n",
+          "meaningZh": "液体",
+          "observationIds": [
+            "o4"
+          ],
+          "example": "One of the two clear glasses holds a yellowish liquid.",
+          "wordId": "cet:liquid",
+          "levels": [
+            "CET4",
+            "CET6"
+          ]
+        },
+        {
+          "collocation": "a patterned shirt",
+          "lemma": "pattern",
+          "partOfSpeech": "n",
+          "meaningZh": "图案",
+          "observationIds": [
+            "o5"
+          ],
+          "example": "The person sitting across the table is wearing a red patterned shirt.",
+          "wordId": "cet:pattern",
+          "levels": [
+            "CET4",
+            "CET6"
+          ]
+        }
+      ],
+      "answers": [
+        {
+          "round": 1,
+          "questionId": "g1",
+          "text": "A person is sitting behind a plate of rice and vegetables."
+        },
+        {
+          "round": 2,
+          "questionId": "g2",
+          "text": "There are two portions of white rice with a mixture of sliced onions, tomatoes and pepper in a sauce."
+        },
+        {
+          "round": 3,
+          "questionId": "g3",
+          "text": "A person in a red patterned shirt is behind the table, with another plate and clear glasses nearby."
+        }
+      ],
+      "feedback": {
+        "summary": "三个问题都答到了要点：说出了人物、米饭与配菜，也准确描述了红色花纹衬衫，onion、mixture、sauce、patterned 都用得自然。主要改进点是 liquid 完全没有出现，可以补充描述玻璃杯里的淡黄色液体；另外注意避免 \"behind a plate\" 这类直译表达。",
+        "vocabularyResults": [
+          {
+            "wordId": "cet:onion",
+            "evidence": "sliced onions",
+            "status": "used"
+          },
+          {
+            "wordId": "cet:mixture",
+            "evidence": "a mixture of sliced onions",
+            "status": "used"
+          },
+          {
+            "wordId": "cet:sauce",
+            "evidence": "in a sauce",
+            "status": "used"
+          },
+          {
+            "hint": "图中左边有一只玻璃杯装着淡黄色的液体，可以说 one glass is filled with a yellowish liquid，这样就能用到 liquid。",
+            "wordId": "cet:liquid",
+            "status": "missing"
+          },
+          {
+            "wordId": "cet:pattern",
+            "evidence": "red patterned shirt",
+            "status": "used"
+          }
+        ],
+        "suggestions": [
+          {
+            "revision": "A person is sitting at a table with a plate of rice and vegetables in front of him.",
+            "explanation": "\"behind a plate\" 是中文直译，英语描述用餐场景更常说 sit at a table with sth in front of sb，同时补出 table 更完整。",
+            "original": "A person is sitting behind a plate of rice and vegetables."
+          },
+          {
+            "revision": "two mounds of white rice",
+            "explanation": "mounds 能准确传达米饭被堆成小山状的形状，比 portions 更贴合画面。",
+            "original": "two portions of white rice"
+          }
+        ],
+        "exampleAnswer": "In this picture, several plates of white rice are laid out on a light-colored table, and a person is seated across from the camera. Between the two mounds of rice in the foreground sits a cooked mixture of sliced onions, green pepper and a reddish sauce. The person is wearing a red patterned shirt, with one hand resting near the plate. Two clear glasses stand on the left, one of them filled with a yellowish liquid.",
+        "goalResults": [
+          {
+            "goalId": "g1",
+            "evidence": "A person is sitting behind a plate of rice and vegetables.",
+            "status": "covered"
+          },
+          {
+            "goalId": "g2",
+            "evidence": "a mixture of sliced onions, tomatoes and pepper in a sauce",
+            "status": "covered"
+          },
+          {
+            "goalId": "g3",
+            "evidence": "A person in a red patterned shirt is behind the table",
+            "status": "covered"
+          }
+        ]
+      },
+      "coverage": "3/3",
+      "wordUse": "4/5",
+      "sceneUISeconds": 14.86,
+      "feedbackUISeconds": 8.69
+    }
+  ]
+}
